@@ -1,6 +1,8 @@
 # 03 – Modèle de données
 
-Modèle logique, indépendant de la pile technique (voir 04-architecture.md). Les attributs marqués « QO-xxx » dépendent d'une question ouverte.
+Modèle logique, indépendant de la pile technique (voir 04-architecture.md). Les attributs marqués « QO-xxx » dépendent d'une question ouverte ou partiellement tranchée.
+
+Mise à jour du 13 décembre 2026 : alignement sur les décisions de `questions-ouvertes.md` (QO-002, 003, 004, 012, 013, 014, 015).
 
 ## Schéma
 
@@ -9,9 +11,9 @@ erDiagram
     DEPARTEMENT ||--o{ EQUIPE : contient
     EQUIPE ||--o{ COLLABORATEUR : regroupe
     COLLABORATEUR ||--o{ ENTREE_PLANNING : possede
-    COLLABORATEUR ||--o{ ABSENCE : demande
+    COLLABORATEUR ||--o{ ABSENCE : saisit
     COLLABORATEUR ||--o{ SOLDE : detient
-    COLLABORATEUR ||--o| COLLABORATEUR : responsable_de
+    COLLABORATEUR ||--o| COLLABORATEUR : manager_de
     TYPE_ABSENCE ||--o{ ABSENCE : qualifie
     TYPE_ABSENCE ||--o{ SOLDE : concerne
     CATEGORIE ||--o{ ENTREE_PLANNING : classe
@@ -19,7 +21,8 @@ erDiagram
     ASSIGNATION ||--o{ ENTREE_PLANNING : genere
     JOUR_FERIE }o--|| ZONE_FERIE : appartient
     VACANCES_SCOLAIRES }o--|| ZONE_SCOLAIRE : concerne
-    COLLABORATEUR }o--|| ZONE_SCOLAIRE : affiche
+    COLLABORATEUR }o--o| ZONE_SCOLAIRE : affiche
+    PARAMETRES_ENTREPRISE }o--|| ZONE_SCOLAIRE : zone_par_defaut
 
     DEPARTEMENT {
         uuid id PK
@@ -35,13 +38,20 @@ erDiagram
     COLLABORATEUR {
         uuid id PK
         uuid equipe_id FK
-        uuid responsable_id FK
+        uuid manager_id FK
+        string zone_scolaire_code FK "QO-012"
         string nom
-        string email
+        string email "identifiant de connexion, QO-003"
+        string mot_de_passe_hache "QO-003, QO-019"
         string role "QO-001"
         date date_entree
         date date_sortie
         decimal heures_par_jour "QO-006"
+        decimal quota_teletravail "QO-015, QO-017"
+    }
+    PARAMETRES_ENTREPRISE {
+        uuid id PK
+        string zone_scolaire_code FK "valeur par défaut, QO-012"
     }
     CATEGORIE {
         uuid id PK
@@ -65,6 +75,7 @@ erDiagram
         date date_debut
         date date_fin
         string portion "JOURNEE|MATIN|APRES_MIDI"
+        boolean retenue "arbitrage du manager en cas de conflit, QO-014"
     }
     TYPE_ABSENCE {
         uuid id PK
@@ -82,13 +93,12 @@ erDiagram
         string portion_debut
         string portion_fin
         decimal duree_calculee
-        string statut "BROUILLON|EN_ATTENTE|VALIDEE|REFUSEE|ANNULEE (QO-002)"
     }
     SOLDE {
         uuid id PK
         uuid collaborateur_id FK
         uuid type_absence_id FK
-        string periode_reference
+        int annee "année civile 1er janvier – 31 décembre, QO-004"
         decimal acquis "QO-004"
         decimal report "QO-004"
     }
@@ -115,9 +125,12 @@ erDiagram
 
 ## Règles de gestion
 
-- `SOLDE` ne stocke que `acquis` et `report` ; `pris`, `planifié` et `restant` sont calculés à partir des `ABSENCE` (validées pour « pris » et « planifié » selon la date du jour).
+- `SOLDE` ne stocke que `acquis` et `report` par année civile ; `pris`, `planifié` et `restant` sont calculés à partir des `ABSENCE` selon la date du jour. Il n'y a pas d'étape de validation (QO-002).
+- `ABSENCE` n'a pas de statut de validation : une absence enregistrée est immédiatement prise en compte.
 - `ABSENCE.duree_calculee` est exprimée dans l'unité de `TYPE_ABSENCE.unite`, hors week-ends et jours fériés selon l'unité (EXG-013).
-- `ASSIGNATION` génère des `ENTREE_PLANNING` ; en cas de conflit, la cible la plus spécifique prévaut (EXG-025).
+- `ASSIGNATION` génère des `ENTREE_PLANNING`. En cas de conflit, aucune priorité automatique : le manager arbitre et `ENTREE_PLANNING.retenue` désigne l'entrée affichée (EXG-025, QO-014).
 - `VACANCES_SCOLAIRES.date_fin_reprise` est la date de reprise des cours, comme dans la source officielle.
+- La zone scolaire d'un collaborateur est `COLLABORATEUR.zone_scolaire_code`, ou à défaut `PARAMETRES_ENTREPRISE.zone_scolaire_code` (QO-012).
 - Les données calendaires sont issues des sources listées dans 05-donnees-calendaires-france.md ; elles sont en lecture seule.
-- `ABSENCE` de type maladie : donnée sensible, exposition restreinte (QO-013).
+- Les absences de type `MALADIE` ne portent aucun motif ni justificatif : aucun champ de santé n'est stocké (QO-013).
+- `COLLABORATEUR.mot_de_passe_hache` ne contient jamais de mot de passe en clair ; l'algorithme et les règles sont à définir (QO-019).
