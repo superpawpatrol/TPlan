@@ -35,7 +35,7 @@ const METHODE_NON_AUTORISEE = erreur(405, ["Méthode non autorisée."]);
 
 // Point d'entrée de l'API des soldes : `soldes` (lecture), `droits` (saisie
 // manuelle de l'acquis et du report) et `journal` (lecture). Les contrôles
-// (ressource, écriture activée, méthode, validation) prècèdent tout accès à
+// (ressource, écriture activée, méthode, validation) précèdent tout accès à
 // la base. L'écriture est protégée comme l'organisation (QO-029).
 export async function traiterApiSoldes(
   requete: RequeteSoldes,

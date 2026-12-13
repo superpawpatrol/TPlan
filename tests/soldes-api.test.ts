@@ -4,7 +4,7 @@ import { traiterApiSoldes, type DependancesSoldes } from "@/lib/soldes/api";
 const UUID = "11111111-1111-4111-8111-111111111111";
 const TYPE = "22222222-2222-4222-8222-222222222222";
 
-// Les contrôles vérifiés ici prècèdent tout accès à la base : elle n'est jamais
+// Les contrôles vérifiés ici précèdent tout accès à la base : elle n'est jamais
 // appelée (EXG-016, EXG-017, QO-029).
 function deps(ecritureActivee = true): DependancesSoldes {
   return {

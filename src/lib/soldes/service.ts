@@ -16,11 +16,7 @@ import {
   type AbsenceDecomptee,
   type SoldeCalcule,
 } from "./calcul";
-import type {
-  DonneesDroits,
-  FiltresJournal,
-  FiltresSoldes,
-} from "./validation";
+import type { DonneesDroits, FiltresJournal } from "./validation";
 
 type Db = ReturnType<typeof obtenirDb>;
 type LigneJournal = typeof journalSolde.$inferInsert;

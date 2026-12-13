@@ -124,10 +124,8 @@ describe("saisie des droits", () => {
   });
 
   it("exige l'acquis et le report", () => {
-    const { acquis: _acquis, ...sansAcquis } = DROITS;
-    const { report: _report, ...sansReport } = DROITS;
-    expect(validerDroits(sansAcquis).ok).toBe(false);
-    expect(validerDroits(sansReport).ok).toBe(false);
+    expect(validerDroits({ ...DROITS, acquis: undefined }).ok).toBe(false);
+    expect(validerDroits({ ...DROITS, report: undefined }).ok).toBe(false);
   });
 });
 

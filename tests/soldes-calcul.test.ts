@@ -184,7 +184,7 @@ describe("changement d'année", () => {
   const droits2027 = { acquis: 25, report: 4 };
   const chevauchante = absence("2026-12-28", 5);
 
-  it("imputait une absence à l'année civile de sa date de début", () => {
+  it("impute une absence à l'année civile de sa date de début", () => {
     expect(anneeImputation("2026-12-31")).toBe(2026);
     expect(anneeImputation("2027-01-01")).toBe(2027);
   });
