@@ -5,6 +5,7 @@ import {
   numeric,
   pgTable,
   text,
+  timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -124,6 +125,23 @@ export const solde = pgTable("solde", {
   annee: integer("annee").notNull(),
   acquis: numeric("acquis", { precision: 6, scale: 2 }).notNull().default("0"),
   report: numeric("report", { precision: 6, scale: 2 }).notNull().default("0"),
+});
+
+export const journalSolde = pgTable("journal_solde", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  collaborateurId: uuid("collaborateur_id").notNull(),
+  typeAbsenceId: uuid("type_absence_id").notNull(),
+  annee: integer("annee").notNull(),
+  champ: text("champ").$type<"ACQUIS" | "REPORT">().notNull(),
+  ancienneValeur: numeric("ancienne_valeur", { precision: 6, scale: 2 }),
+  nouvelleValeur: numeric("nouvelle_valeur", {
+    precision: 6,
+    scale: 2,
+  }).notNull(),
+  modifieLe: timestamp("modifie_le", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  auteurId: uuid("auteur_id"),
 });
 
 export const jourFerie = pgTable("jour_ferie", {
