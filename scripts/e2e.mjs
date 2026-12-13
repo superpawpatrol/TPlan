@@ -88,6 +88,10 @@ function apiAbsences(methode, chemin, corps) {
   return appeler(`absences/${chemin}`, methode, corps);
 }
 
+function apiSoldes(methode, chemin, corps) {
+  return appeler(`soldes/${chemin}`, methode, corps);
+}
+
 async function page(chemin) {
   const reponse = await fetch(`${urlApplication}${chemin}`);
   return { statut: reponse.status, html: await reponse.text() };
@@ -122,7 +126,7 @@ if (urlBase) {
   const attendues = [...specification.matchAll(/^ {4}([A-Z_]+) \{$/gm)].map(
     (correspondance) => correspondance[1].toLowerCase(),
   );
-  verifier(attendues.length === 14, "Le modèle de données compte 14 entités");
+  verifier(attendues.length === 15, "Le modèle de données compte 15 entités");
 
   const client = new pg.Client({ connectionString: urlBase });
   await client.connect();
@@ -722,6 +726,265 @@ try {
       pageAbsences.html.includes("Congé spécial") &&
       !pageAbsences.html.includes("grippe"),
     "La page des absences liste les absences (type maladie affiché « Absent ») et les types",
+  );
+
+  // Soldes (Lot 5). Les absences prises ou planifiées dépendent de la date du
+  // jour : les valeurs attendues sont calculées avec la même règle (QO-029).
+  const aujourdhui = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Paris",
+  }).format(new Date());
+  const arrondir = (valeur) => Math.round(valeur * 100) / 100;
+  const attendu = (droits, absences, annee) => {
+    let pris = 0;
+    let planifie = 0;
+    for (const absence of absences) {
+      if (!absence.dateDebut.startsWith(`${annee}-`)) {
+        continue;
+      }
+      if (absence.dateDebut <= aujourdhui) {
+        pris += absence.duree;
+      } else {
+        planifie += absence.duree;
+      }
+    }
+    return {
+      pris: arrondir(pris),
+      planifie: arrondir(planifie),
+      restant: arrondir(droits.acquis + droits.report - pris - planifie),
+    };
+  };
+  const absencesMarcConge = [
+    { dateDebut: "2026-06-22", duree: 1.5 },
+    { dateDebut: "2026-06-22", duree: 0.5 },
+    { dateDebut: "2026-12-31", duree: 2 },
+  ];
+  const soldes = (annee, equipeId) =>
+    apiSoldes(
+      "GET",
+      `soldes?annee=${annee}${equipeId ? `&equipeId=${equipeId}` : ""}`,
+    );
+  const ligneDe = (reponse, nom, type) =>
+    reponse.corps.lignes.find(
+      (ligne) => ligne.collaborateurNom === nom && ligne.typeNom === type,
+    );
+  const droitsDe = (personne, type, annee, acquis, report) =>
+    apiSoldes("POST", "droits", {
+      collaborateurId: personne.corps.id,
+      typeAbsenceId: idType.get(type),
+      annee,
+      acquis,
+      report,
+    });
+
+  const avantDroits = await soldes(2026);
+  const marcAvant = ligneDe(avantDroits, "Marc Roux", "Congé");
+  const attenduAvant = attendu({ acquis: 0, report: 0 }, absencesMarcConge, 2026);
+  verifier(
+    avantDroits.statut === 200 &&
+      avantDroits.corps.lignes.length === 6 &&
+      marcAvant?.solde.pris === attenduAvant.pris &&
+      marcAvant?.solde.planifie === attenduAvant.planifie &&
+      marcAvant?.solde.restant === -4 &&
+      marcAvant?.solde.negatif === true,
+    "EXG-016 : sans droits saisis, le solde de Marc est négatif de la durée de ses absences (3 collaborateurs × 2 types qui débitent le solde)",
+  );
+
+  const creationDroits = await droitsDe(marc, "Congé", 2026, 25, 2);
+  verifier(
+    creationDroits.statut === 201 &&
+      creationDroits.corps.cree === true &&
+      creationDroits.corps.modifications === 2,
+    "QO-029 : la première saisie des droits crée la ligne de solde et deux lignes de journal",
+  );
+  const apresDroits = await soldes(2026);
+  const marcApres = ligneDe(apresDroits, "Marc Roux", "Congé");
+  const attenduApres = attendu({ acquis: 25, report: 2 }, absencesMarcConge, 2026);
+  verifier(
+    marcApres?.solde.acquis === 25 &&
+      marcApres?.solde.report === 2 &&
+      marcApres?.solde.pris === attenduApres.pris &&
+      marcApres?.solde.planifie === attenduApres.planifie &&
+      arrondir(marcApres.solde.pris + marcApres.solde.planifie) === 4 &&
+      marcApres?.solde.restant === 23 &&
+      marcApres?.solde.negatif === false,
+    "EXG-017 : 25 acquis + 2 de report − 4 jours d'absence (pris et planifiés) = 23",
+  );
+  const autreType = ligneDe(apresDroits, "Marc Roux", "Congé payé ouvrables");
+  verifier(
+    autreType?.solde.restant === -3 && autreType?.unite === "JOURS_OUVRABLES",
+    "Un second type qui débite le solde est calculé séparément, dans son unité",
+  );
+
+  const modification = await droitsDe(marc, "Congé", 2026, 25, 5);
+  const sansChangement = await droitsDe(marc, "Congé", 2026, 25, 5);
+  verifier(
+    modification.statut === 200 &&
+      modification.corps.cree === false &&
+      modification.corps.modifications === 1 &&
+      sansChangement.statut === 200 &&
+      sansChangement.corps.modifications === 0,
+    "Une modification du report écrit une ligne de journal ; une saisie identique n'écrit rien",
+  );
+  const journalMarc = await apiSoldes(
+    "GET",
+    `journal?collaborateurId=${marc.corps.id}&annee=2026`,
+  );
+  verifier(
+    journalMarc.statut === 200 &&
+      journalMarc.corps.length === 3 &&
+      journalMarc.corps.filter((ligne) => ligne.ancienneValeur === null)
+        .length === 2 &&
+      journalMarc.corps.some(
+        (ligne) =>
+          ligne.champ === "REPORT" &&
+          ligne.ancienneValeur === 2 &&
+          ligne.nouvelleValeur === 5,
+      ) &&
+      journalMarc.corps.every((ligne) => ligne.auteurId === null),
+    "Le journal d'audit conserve la création (ancienne valeur vide) et le changement du report de 2 à 5, sans auteur avant l'authentification",
+  );
+  const apresModification = await soldes(2026);
+  verifier(
+    ligneDe(apresModification, "Marc Roux", "Congé")?.solde.restant === 26,
+    "Le solde suit la modification du report : 25 + 5 − 4 = 26",
+  );
+
+  verifier(
+    (await droitsDe(marc, "Formation", 2026, 10, 0)).statut === 400,
+    "Les droits d'un type qui ne débite pas le solde sont refusés",
+  );
+  verifier(
+    (await droitsDe(marc, "Congé", 2026, -1, 0)).statut === 400 &&
+      (await droitsDe(marc, "Congé", 2026, 1.234, 0)).statut === 400,
+    "Un droit négatif ou avec plus de deux décimales est refusé",
+  );
+  verifier(
+    (
+      await apiSoldes("POST", "droits", {
+        collaborateurId: "99999999-9999-4999-8999-999999999999",
+        typeAbsenceId: idType.get("Congé"),
+        annee: 2026,
+        acquis: 1,
+        report: 0,
+      })
+    ).statut === 404,
+    "Les droits d'un collaborateur inconnu sont refusés",
+  );
+
+  const droitsNina = await droitsDe(nina, "Congé", 2026, 3, 0);
+  const apresNina = await soldes(2026);
+  const ninaConge = ligneDe(apresNina, "Nina Blanc", "Congé");
+  verifier(
+    droitsNina.statut === 201 &&
+      ninaConge?.solde.restant === -1 &&
+      ninaConge?.solde.negatif === true,
+    "Solde négatif : 3 acquis − 4 jours d'absence = −1, affiché sans blocage",
+  );
+
+  const absenceLea = await saisirAbsence(lea, "Congé", "2026-10-05", "2026-10-06");
+  const apresLea = await soldes(2026);
+  const leaConge = ligneDe(apresLea, "Léa Petit", "Congé");
+  const attenduLea = attendu(
+    { acquis: 0, report: 0 },
+    [{ dateDebut: "2026-10-05", duree: 2 }],
+    2026,
+  );
+  verifier(
+    absenceLea.statut === 201 &&
+      leaConge?.solde.pris === attenduLea.pris &&
+      leaConge?.solde.planifie === attenduLea.planifie &&
+      leaConge?.solde.restant === -2,
+    "EXG-015 : une absence saisie est immédiatement prise en compte dans le solde",
+  );
+
+  const soldes2027 = await soldes(2027);
+  const marc2027 = ligneDe(soldes2027, "Marc Roux", "Congé");
+  verifier(
+    marc2027?.solde.acquis === 0 &&
+      marc2027?.solde.pris === 0 &&
+      marc2027?.solde.planifie === 0 &&
+      marc2027?.solde.restant === 0,
+    "Changement d'année : l'absence du 31 décembre 2026 au 4 janvier 2027 est imputée à 2026, rien en 2027",
+  );
+  const droits2027 = await droitsDe(marc, "Congé", 2027, 25, 3);
+  const apres2027 = await soldes(2027);
+  verifier(
+    droits2027.statut === 201 &&
+      ligneDe(apres2027, "Marc Roux", "Congé")?.solde.restant === 28 &&
+      ligneDe(await soldes(2026), "Marc Roux", "Congé")?.solde.restant === 26,
+    "Les droits de 2027 (report saisi à la main) sont indépendants de ceux de 2026",
+  );
+  const journal2027 = await apiSoldes(
+    "GET",
+    `journal?collaborateurId=${marc.corps.id}&annee=2027`,
+  );
+  verifier(
+    journal2027.statut === 200 && journal2027.corps.length === 2,
+    "Le journal se filtre par année",
+  );
+
+  const soldesCompta = await soldes(2026, compta.corps.id);
+  const totalConge = soldesCompta.corps.totaux.find(
+    (total) => total.typeNom === "Congé",
+  );
+  verifier(
+    soldesCompta.statut === 200 &&
+      soldesCompta.corps.lignes.length === 2 &&
+      soldesCompta.corps.lignes.every(
+        (ligne) => ligne.collaborateurNom === "Nina Blanc",
+      ) &&
+      totalConge?.solde.acquis === 3 &&
+      totalConge?.solde.restant === -1,
+    "Le filtre par équipe n'affiche que ses membres, avec le total par type",
+  );
+  const totalTous = apresLea.corps.totaux.find(
+    (total) => total.typeNom === "Congé",
+  );
+  verifier(
+    totalTous?.solde.acquis === 28 &&
+      totalTous?.solde.report === 5 &&
+      totalTous?.solde.restant === 26 - 1 - 2,
+    "Le total d'un type additionne les collaborateurs : (25 + 5 − 4) + (3 − 4) + (0 − 2) = 23",
+  );
+
+  verifier(
+    (await apiSoldes("PUT", "journal", {})).statut === 405 &&
+      (await apiSoldes("DELETE", "journal")).statut === 405 &&
+      (await apiSoldes("GET", "droits")).statut === 405,
+    "Le journal d'audit est en lecture seule : ni modification ni suppression",
+  );
+  verifier(
+    (await apiSoldes("GET", "soldes?annee=abc")).statut === 400 &&
+      (await apiSoldes("GET", "soldes?equipeId=x")).statut === 400,
+    "Les filtres invalides des soldes sont refusés",
+  );
+
+  const pageSoldes = await page("/soldes?annee=2026");
+  verifier(
+    pageSoldes.statut === 200 &&
+      pageSoldes.html.includes('data-testid="soldes"') &&
+      pageSoldes.html.includes('data-testid="journal-soldes"') &&
+      pageSoldes.html.includes(
+        'data-collaborateur="Marc Roux" data-type="Congé" data-acquis="25" data-report="5"',
+      ) &&
+      pageSoldes.html.includes('data-negatif="oui"') &&
+      pageSoldes.html.includes("Non renseigné"),
+    "EXG-016 : la page des soldes affiche acquis, report et restant, le solde négatif et le journal",
+  );
+  const pageSoldesCompta = await page(
+    `/soldes?annee=2026&equipe=${compta.corps.id}`,
+  );
+  verifier(
+    pageSoldesCompta.statut === 200 &&
+      pageSoldesCompta.html.includes("Nina Blanc") &&
+      !pageSoldesCompta.html.includes("Marc Roux"),
+    "La page des soldes se filtre par équipe",
+  );
+  const pageSoldesInvalide = await page("/soldes?annee=abc");
+  verifier(
+    pageSoldesInvalide.statut === 200 &&
+      pageSoldesInvalide.html.includes("Les valeurs par défaut sont utilisées"),
+    "Un filtre invalide de la page des soldes revient aux valeurs par défaut",
   );
 
   // Mode dégradé : sources injoignables pour une année jamais chargée (EXG-008)
