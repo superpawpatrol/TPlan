@@ -14,6 +14,7 @@ import type {
   ZoneScolaire,
 } from "@/lib/calendrier/types";
 import { trouverVacances } from "@/lib/calendrier/vacances";
+import type { PortionDebut, PortionFin } from "@/lib/absences/duree";
 import { resoudreJour, type EntreePlanning } from "./assignations";
 
 export type Vue = "semaine" | "mois";
@@ -70,6 +71,28 @@ export interface EntreeAffichee {
   couleur: string;
 }
 
+// Absence préparée pour l'affichage : le libellé est déjà neutralisé pour le
+// type « maladie » (QO-013, QO-028).
+export interface AbsenceGrille {
+  id: string;
+  collaborateurId: string;
+  libelle: string;
+  couleur: string;
+  dateDebut: string;
+  dateFin: string;
+  portionDebut: PortionDebut;
+  portionFin: PortionFin;
+}
+
+export type PortionJour = "JOURNEE" | "MATIN" | "APRES_MIDI";
+
+export interface AbsenceAffichee {
+  id: string;
+  libelle: string;
+  couleur: string;
+  portion: PortionJour;
+}
+
 export interface JourGrille {
   date: string;
   jourSemaine: number;
@@ -83,6 +106,7 @@ export interface CelluleGrille {
   ferie: string | null;
   vacances: string | null;
   entrees: EntreeAffichee[];
+  absences?: AbsenceAffichee[];
   conflit: boolean;
 }
 
@@ -105,14 +129,42 @@ function comparer(a: CollaborateurGrille, b: CollaborateurGrille): number {
   );
 }
 
+function portionDuJour(absence: AbsenceGrille, date: string): PortionJour {
+  if (date === absence.dateFin && absence.portionFin === "MATIN") {
+    return "MATIN";
+  }
+  if (date === absence.dateDebut && absence.portionDebut === "APRES_MIDI") {
+    return "APRES_MIDI";
+  }
+  return "JOURNEE";
+}
+
+// Absences d'un collaborateur qui couvrent un jour, avec la portion du jour
+// concernée (QO-007).
+export function absencesDuJour(
+  absences: readonly AbsenceGrille[],
+  date: string,
+): AbsenceAffichee[] {
+  return absences
+    .filter((absence) => absence.dateDebut <= date && date <= absence.dateFin)
+    .map((absence) => ({
+      id: absence.id,
+      libelle: absence.libelle,
+      couleur: absence.couleur,
+      portion: portionDuJour(absence, date),
+    }));
+}
+
 // Une ligne par collaborateur, une colonne par jour de la période (EXG-003).
 // Les entrées de planning (catégories) sont résolues jour par jour : conflit
 // signalé, entrée retenue seule affichée après arbitrage (EXG-025, QO-014).
+// Les absences s'ajoutent aux entrées, sans conflit avec elles (EXG-010).
 export function construireGrille(
   periode: PeriodeIso,
   collaborateurs: readonly CollaborateurGrille[],
   donnees: DonneesCalendrier,
   entrees: readonly EntreeGrille[] = [],
+  absences: readonly AbsenceGrille[] = [],
 ): Grille {
   const jours: JourGrille[] = genererJours(periode.debut, periode.fin).map(
     (date) => ({
@@ -129,12 +181,21 @@ export function construireGrille(
     liste.push(entree);
     parCollaborateur.set(entree.collaborateurId, liste);
   }
+  const absencesParCollaborateur = new Map<string, AbsenceGrille[]>();
+  for (const absence of absences) {
+    const liste = absencesParCollaborateur.get(absence.collaborateurId) ?? [];
+    liste.push(absence);
+    absencesParCollaborateur.set(absence.collaborateurId, liste);
+  }
   const lignes = [...collaborateurs].sort(comparer).map((collaborateur) => {
     const entreesDuCollaborateur = parCollaborateur.get(collaborateur.id) ?? [];
+    const absencesDuCollaborateur =
+      absencesParCollaborateur.get(collaborateur.id) ?? [];
     return {
       collaborateur,
       cellules: jours.map((jour) => {
         const resolution = resoudreJour(entreesDuCollaborateur, jour.date);
+        const absencesJour = absencesDuJour(absencesDuCollaborateur, jour.date);
         return {
           date: jour.date,
           weekEnd: jour.weekEnd,
@@ -156,6 +217,7 @@ export function construireGrille(
                 ]
               : [];
           }),
+          ...(absencesJour.length > 0 ? { absences: absencesJour } : {}),
           conflit: resolution.conflit,
         };
       }),

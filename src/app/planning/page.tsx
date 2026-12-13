@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { GrillePlanning } from "@/components/GrillePlanning";
+import { presenterAbsence } from "@/lib/absences/affichage";
+import { chargerAbsencesPlanning } from "@/lib/absences/service";
 import { creerLecteur, creerStockage } from "@/lib/calendrier/depot";
 import { aujourdhuiParis } from "@/lib/calendrier/dates";
 import { obtenirCalendrier } from "@/lib/calendrier/synchronisation";
@@ -15,6 +17,7 @@ import {
   calculerPeriode,
   construireGrille,
   decalerReference,
+  type AbsenceGrille,
 } from "@/lib/planning/grille";
 import { chargerCollaborateursPlanning } from "@/lib/planning/depot";
 import {
@@ -101,17 +104,26 @@ export default async function PagePlanning({ searchParams }: Props) {
       }),
       listerCategories(db, true),
     ]);
-  const entrees = await chargerEntrees(
-    db,
-    periode.debut,
-    periode.fin,
-    collaborateurs.map((collaborateur) => collaborateur.id),
-  );
+  const identifiants = collaborateurs.map((collaborateur) => collaborateur.id);
+  const [entrees, absencesChargees] = await Promise.all([
+    chargerEntrees(db, periode.debut, periode.fin, identifiants),
+    chargerAbsencesPlanning(db, periode.debut, periode.fin, identifiants),
+  ]);
+  const absences: AbsenceGrille[] = absencesChargees.map((absence) => ({
+    id: absence.id,
+    collaborateurId: absence.collaborateurId,
+    ...presenterAbsence(absence.typeNom, absence.famille),
+    dateDebut: absence.dateDebut,
+    dateFin: absence.dateFin,
+    portionDebut: absence.portionDebut,
+    portionFin: absence.portionFin,
+  }));
   const grille = construireGrille(
     periode,
     collaborateurs,
     calendrier.donnees,
     entrees,
+    absences,
   );
   const conflits = detecterConflits(entrees, periode.debut, periode.fin);
   const categoriesActives = categories.filter((categorie) => !categorie.archivee);
@@ -139,7 +151,8 @@ export default async function PagePlanning({ searchParams }: Props) {
       <p>
         <Link href="/">Accueil</Link> ·{" "}
         <Link href="/organisation">Organisation</Link> ·{" "}
-        <Link href="/categories">Catégories</Link>
+        <Link href="/categories">Catégories</Link> ·{" "}
+        <Link href="/absences">Absences</Link>
       </p>
       {message ? <p role="status">{message}</p> : null}
       {erreur ? (

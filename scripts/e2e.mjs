@@ -84,6 +84,10 @@ function apiPlanning(methode, chemin, corps) {
   return appeler(`planning/${chemin}`, methode, corps);
 }
 
+function apiAbsences(methode, chemin, corps) {
+  return appeler(`absences/${chemin}`, methode, corps);
+}
+
 async function page(chemin) {
   const reponse = await fetch(`${urlApplication}${chemin}`);
   return { statut: reponse.status, html: await reponse.text() };
@@ -502,6 +506,224 @@ try {
     "La page des catégories liste les catégories, archivées comprises",
   );
 
+  // Congés et absences (Lot 4)
+  const types = await apiAbsences("GET", "types");
+  verifier(
+    types.statut === 200 &&
+      types.corps
+        .map((type) => type.nom)
+        .sort()
+        .join("|") === "Arrêt maladie|Congé|Congé parental|Congé spécial",
+    "EXG-011 : les quatre types d'absence initiaux existent",
+  );
+  const idType = new Map(types.corps.map((type) => [type.nom, type.id]));
+  const saisirAbsence = (personne, type, dateDebut, dateFin, extra = {}) =>
+    apiAbsences("POST", "absences", {
+      collaborateurId: personne.corps.id,
+      typeAbsenceId: idType.get(type),
+      dateDebut,
+      dateFin,
+      ...extra,
+    });
+
+  const conge = await saisirAbsence(nina, "Congé", "2026-04-30", "2026-05-04");
+  verifier(
+    conge.statut === 201 &&
+      conge.corps.dureeCalculee === 2 &&
+      conge.corps.unite === "JOURS_OUVRES",
+    "EXG-013 : du 30 avril au 4 mai 2026, 2 jours ouvrés (le 1er mai est férié)",
+  );
+
+  const typeOuvrables = await apiAbsences("POST", "types", {
+    nom: "Congé payé ouvrables",
+    famille: "CONGE",
+    unite: "JOURS_OUVRABLES",
+    debiteSolde: true,
+  });
+  const typeHeures = await apiAbsences("POST", "types", {
+    nom: "Formation",
+    famille: "SPECIAL",
+    unite: "HEURES",
+    debiteSolde: false,
+  });
+  verifier(
+    typeOuvrables.statut === 201 && typeHeures.statut === 201,
+    "La liste des types d'absence est extensible",
+  );
+  idType.set("Congé payé ouvrables", typeOuvrables.corps.id);
+  idType.set("Formation", typeHeures.corps.id);
+  verifier(
+    (
+      await apiAbsences("POST", "types", {
+        nom: "FORMATION",
+        famille: "SPECIAL",
+        unite: "HEURES",
+      })
+    ).statut === 409,
+    "Un nom de type d'absence en doublon est refusé",
+  );
+  verifier(
+    (
+      await apiAbsences("POST", "types", {
+        nom: "Autre",
+        famille: "CONGE",
+        unite: "SEMAINES",
+      })
+    ).statut === 400,
+    "Une unité de décompte inconnue est refusée",
+  );
+
+  const ouvrables = await saisirAbsence(
+    marc,
+    "Congé payé ouvrables",
+    "2026-04-30",
+    "2026-05-04",
+  );
+  verifier(
+    ouvrables.statut === 201 && ouvrables.corps.dureeCalculee === 3,
+    "EXG-013 : du 30 avril au 4 mai 2026, 3 jours ouvrables (30 avril, 2 mai, 4 mai)",
+  );
+  const heures = await saisirAbsence(lea, "Formation", "2026-05-04", "2026-05-05");
+  verifier(
+    heures.statut === 201 &&
+      heures.corps.dureeCalculee === 14 &&
+      heures.corps.unite === "HEURES",
+    "EXG-012 : en heures, 2 jours ouvrés × 7 heures = 14 heures",
+  );
+  const aCheval = await saisirAbsence(marc, "Congé", "2026-12-31", "2027-01-04");
+  verifier(
+    aCheval.statut === 201 && aCheval.corps.dureeCalculee === 2,
+    "Une absence à cheval sur deux années exclut le 1er janvier et le week-end",
+  );
+  const apresMidi = await saisirAbsence(marc, "Congé", "2026-06-22", "2026-06-23", {
+    portionDebut: "APRES_MIDI",
+  });
+  verifier(
+    apresMidi.statut === 201 && apresMidi.corps.dureeCalculee === 1.5,
+    "QO-007 : commencer l'après-midi du premier jour retire une demi-journée",
+  );
+  const matin = await saisirAbsence(marc, "Congé", "2026-06-22", "2026-06-22", {
+    portionFin: "MATIN",
+  });
+  verifier(
+    matin.statut === 201 && matin.corps.dureeCalculee === 0.5,
+    "Un matin et un après-midi du même jour peuvent se suivre sans chevauchement",
+  );
+
+  const maladie = await saisirAbsence(
+    nina,
+    "Arrêt maladie",
+    "2026-06-08",
+    "2026-06-10",
+    { motif: "grippe" },
+  );
+  verifier(
+    maladie.statut === 201 &&
+      !JSON.stringify(maladie.corps).includes("motif") &&
+      !JSON.stringify(maladie.corps).includes("grippe"),
+    "EXG-011 : une absence de type maladie est enregistrée sans motif",
+  );
+  const chevauchement = await saisirAbsence(
+    nina,
+    "Congé",
+    "2026-06-10",
+    "2026-06-12",
+  );
+  verifier(
+    chevauchement.statut === 409 &&
+      JSON.stringify(chevauchement.corps).includes("08/06/2026"),
+    "EXG-014 : une absence du 10 au 12 juin chevauchant celle du 8 au 10 juin est refusée avec un message explicite",
+  );
+  const suite = await saisirAbsence(nina, "Congé", "2026-06-11", "2026-06-12");
+  verifier(
+    suite.statut === 201 && suite.corps.dureeCalculee === 2,
+    "Une absence qui suit la précédente sans la chevaucher est acceptée",
+  );
+  verifier(
+    (
+      await apiAbsences("POST", "absences", {
+        collaborateurId: nina.corps.id,
+        typeAbsenceId: idType.get("Congé"),
+        dateDebut: "2026-07-02",
+        dateFin: "2026-07-01",
+      })
+    ).statut === 400,
+    "Une date de fin avant la date de début est refusée",
+  );
+
+  const changementUnite = await apiAbsences(
+    "PUT",
+    `types/${typeHeures.corps.id}`,
+    { nom: "Formation", famille: "SPECIAL", unite: "JOURS_OUVRES" },
+  );
+  verifier(
+    changementUnite.statut === 409,
+    "L'unité d'un type utilisé par des absences ne peut plus changer",
+  );
+  const memeUnite = await apiAbsences("PUT", `types/${typeHeures.corps.id}`, {
+    nom: "Formation continue",
+    famille: "SPECIAL",
+    unite: "HEURES",
+  });
+  verifier(
+    memeUnite.statut === 200 && memeUnite.corps.nom === "Formation continue",
+    "Un type utilisé reste modifiable sans changer d'unité",
+  );
+
+  const toutesNina = await apiAbsences(
+    "GET",
+    `absences?collaborateurId=${nina.corps.id}`,
+  );
+  const juinNina = await apiAbsences(
+    "GET",
+    `absences?collaborateurId=${nina.corps.id}&debut=2026-06-01&fin=2026-06-30`,
+  );
+  verifier(
+    toutesNina.statut === 200 &&
+      toutesNina.corps.length === 3 &&
+      juinNina.corps.length === 2,
+    "La liste des absences se filtre par collaborateur et par période",
+  );
+
+  const mai = await page("/planning?vue=mois&date=2026-05-15");
+  verifier(
+    compter(mai.html, 'data-absence="Congé"') === 4 &&
+      compter(mai.html, 'data-absence="Congé payé ouvrables"') === 4 &&
+      compter(mai.html, 'data-absence="Formation continue"') === 2,
+    "Les absences sont affichées dans le planning de mai 2026 (week-end et jour férié compris)",
+  );
+  const juinAbsences = await page("/planning?vue=mois&date=2026-06-15");
+  verifier(
+    compter(juinAbsences.html, 'data-absence="Absent"') === 3 &&
+      compter(juinAbsences.html, 'data-absence="Congé"') === 3,
+    "Le planning de juin 2026 affiche 3 jours « Absent » et 3 jours de congé",
+  );
+  verifier(
+    !juinAbsences.html.toLowerCase().includes("maladie"),
+    "QO-013 : le planning n'affiche jamais le type maladie",
+  );
+  verifier(
+    juinAbsences.html.includes('data-absence-portion="MATIN"') &&
+      juinAbsences.html.includes('data-absence-portion="APRES_MIDI"') &&
+      juinAbsences.html.includes('data-absence-legende="Absent"'),
+    "Les demi-journées et la légende des absences sont affichées",
+  );
+  verifier(
+    juinAbsences.html.includes('data-categories="Télétravail"') &&
+      compter(juinAbsences.html, 'data-conflit="oui"') === 1,
+    "EXG-010 : le télétravail et les absences restent distincts, sans conflit supplémentaire",
+  );
+
+  const pageAbsences = await page("/absences?annee=2026");
+  verifier(
+    pageAbsences.statut === 200 &&
+      pageAbsences.html.includes('data-testid="liste-absences"') &&
+      pageAbsences.html.includes(">Absent<") &&
+      pageAbsences.html.includes("Congé spécial") &&
+      !pageAbsences.html.includes("grippe"),
+    "La page des absences liste les absences (type maladie affiché « Absent ») et les types",
+  );
+
   // Mode dégradé : sources injoignables pour une année jamais chargée (EXG-008)
   await arreter(sources);
   const degrade = await page("/planning?vue=mois&date=2030-03-15");
@@ -509,6 +731,15 @@ try {
     degrade.statut === 200 &&
       degrade.html.includes('data-testid="avertissement-calendrier"'),
     "EXG-008 : source injoignable, la page reste disponible avec un avertissement",
+  );
+  const sansFeries = await saisirAbsence(marc, "Congé", "2030-03-15", "2030-03-16");
+  const enregistrees2030 = await apiAbsences(
+    "GET",
+    "absences?debut=2030-01-01&fin=2030-12-31",
+  );
+  verifier(
+    sansFeries.statut === 503 && enregistrees2030.corps.length === 0,
+    "Sans jours fériés disponibles, la saisie d'une absence est refusée (503) et rien n'est enregistré",
   );
 } finally {
   await arreter(sources);

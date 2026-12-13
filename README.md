@@ -7,8 +7,9 @@ TPlan est une application web de planning d'équipe : planning personnalisable, 
 - Lot 1 : socle technique (structure, outillage, CI, schéma initial, page d'accueil, endpoint de santé).
 - Lot 2 : organisation (départements, équipes, collaborateurs, couleurs), module calendrier France (jours fériés, week-ends, vacances scolaires par zone, cache et mode dégradé) et vue planning d'équipe.
 - Lot 3 : catégories sur mesure (quatre catégories initiales dont le télétravail), assignation à un collaborateur, un service ou toute l'entreprise, affichage dans le planning avec légende, conflits signalés et arbitrés par le manager.
+- Lot 4 : congés et absences (types d'absence extensibles, unités de décompte jours ouvrés, jours ouvrables ou heures, durée calculée hors week-ends et jours fériés, demi-journées, refus du chevauchement, saisie directe sans validation, affichage dans le planning).
 
-Les absences, soldes, tableau de bord et l'authentification ne sont pas encore développés ; la déclaration du télétravail avec quota relève du Lot 5. Les spécifications font foi : voir [`docs/specs/`](docs/specs/).
+Les soldes, le tableau de bord, la déclaration du télétravail avec quota et l'authentification ne sont pas encore développés. Les spécifications font foi : voir [`docs/specs/`](docs/specs/).
 
 Les tests et l'application n'ont pas été exécutés localement : validation par la CI GitHub Actions.
 
@@ -39,8 +40,9 @@ Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env`
 
 | Adresse | Rôle |
 |---------|------|
-| `/planning` | Grille jours × collaborateurs (vue semaine ou mois, filtres par département et équipe, week-ends, jours fériés, vacances de la zone scolaire, catégories, légende, conflits à arbitrer, assignation) |
+| `/planning` | Grille jours × collaborateurs (vue semaine ou mois, filtres par département et équipe, week-ends, jours fériés, vacances de la zone scolaire, catégories, absences, légende, conflits à arbitrer, assignation) |
 | `/categories` | Création, modification et archivage des catégories |
+| `/absences` | Saisie des absences, liste de l'année avec durée et unité, gestion des types d'absence |
 | `/organisation` | Gestion des départements, équipes, collaborateurs, couleurs et zone scolaire par défaut |
 | `/api/organisation/{departements, equipes, collaborateurs}` | Liste (GET) et création (POST) |
 | `/api/organisation/{ressource}/{id}` | Modification (PUT) et suppression (DELETE) |
@@ -48,13 +50,25 @@ Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env`
 | `/api/planning/categories` | Liste (GET, `?archivees=1` pour inclure les archivées) et création (POST) ; modification et archivage par PUT sur `/api/planning/categories/{id}` |
 | `/api/planning/assignations` | Assignation à un collaborateur, un département ou l'entreprise (POST) |
 | `/api/planning/arbitrage` | Choix de l'assignation retenue en cas de conflit (POST) |
+| `/api/absences/types` | Liste (GET) et création (POST) des types d'absence ; modification par PUT sur `/api/absences/types/{id}` |
+| `/api/absences/absences` | Liste (GET, filtres `collaborateurId`, `debut`, `fin`) et saisie (POST) des absences |
 | `/api/sante` | Santé de l'application (`?base=1` vérifie aussi PostgreSQL) |
 
-Tant que l'authentification n'est pas livrée, toute écriture (organisation, catégories, assignations, arbitrage) est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026, QO-027).
+Tant que l'authentification n'est pas livrée, toute écriture (organisation, catégories, assignations, arbitrage, types d'absence, absences) est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026, QO-027, QO-028).
 
 ## Catégories et assignation
 
 Une catégorie porte un nom, une couleur et un état archivé ; les quatre catégories initiales (télétravail, déplacement, jour d'école, intervention) sont créées par la migration 0003. Une assignation crée une entrée de planning par collaborateur actif visé, sur toute la période, en jours entiers. Il n'y a aucune priorité automatique : deux catégories différentes le même jour pour un collaborateur forment un conflit, signalé dans le planning, que le manager arbitre avec « Retenir » (QO-014). Conventions et choix par défaut : QO-027 dans [`docs/specs/questions-ouvertes.md`](docs/specs/questions-ouvertes.md).
+
+## Congés et absences
+
+Quatre types d'absence sont créés par la migration 0004 (congé, arrêt maladie, congé spécial, congé parental) ; la liste est extensible. Chaque type a une unité de décompte :
+
+- jours ouvrés : lundi à vendredi hors jours fériés ;
+- jours ouvrables : lundi à samedi hors jours fériés ;
+- heures : jours ouvrés × heures par jour du collaborateur (7 par défaut).
+
+La durée est calculée à la saisie, une demi-journée valant la moitié. Si les jours fériés d'une année de la période sont indisponibles, la saisie est refusée. Aucune validation n'est nécessaire (QO-002), aucun motif n'est stocké et le type « maladie » s'affiche « Absent » (QO-013). Les définitions sont dans [`docs/specs/01-glossaire.md`](docs/specs/01-glossaire.md) ; aucune règle légale n'est appliquée, les conventions et choix par défaut sont dans QO-028 de [`docs/specs/questions-ouvertes.md`](docs/specs/questions-ouvertes.md).
 
 ## Calendrier France
 
@@ -73,7 +87,7 @@ Données sous Licence Ouverte 2.0 / Etalab 2.0.
 | `npm test` | Tests unitaires (Vitest) |
 | `npm run format` / `format:check` | Formatage Prettier |
 | `npm run migrate` | Applique les migrations SQL de `db/migrations` |
-| `npm run e2e` | Test de bout en bout (application démarrée requise) |
+| `npm run e2e` | Test de bout en bout sur une base neuve (application démarrée requise) |
 
 ## Structure
 
@@ -87,6 +101,7 @@ Données sous Licence Ouverte 2.0 / Etalab 2.0.
 ├── src/app/                   Pages et routes (Next.js)
 ├── src/components/            Composants d'interface
 ├── src/db/schema.ts           Schéma ORM
+├── src/lib/absences/          Durée, chevauchement, validation, service, API des absences
 ├── src/lib/calendrier/        Dates, sources officielles, vacances, synchronisation
 ├── src/lib/organisation/      Validation, service, API d'organisation
 ├── src/lib/planning/          Grille, catégories, assignations, conflits, API
@@ -99,7 +114,7 @@ La configuration passe par des variables d'environnement, documentées dans `.en
 
 ## Intégration continue
 
-Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires, analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning, catégories, assignations, arbitrage et mode dégradé, avec un serveur factice pour les sources du calendrier) et production de l'archive de déploiement.
+Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires, analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning, catégories, assignations, arbitrage, absences et mode dégradé, avec un serveur factice pour les sources du calendrier) et production de l'archive de déploiement.
 
 ## Déploiement
 
