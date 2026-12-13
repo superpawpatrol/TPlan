@@ -18,6 +18,9 @@ export default function PageAccueil() {
             <Link href="/planning">Planning</Link>
           </li>
           <li>
+            <Link href="/categories">Catégories</Link>
+          </li>
+          <li>
             <Link href="/organisation">Organisation</Link>
           </li>
         </ul>

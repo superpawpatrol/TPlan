@@ -21,7 +21,7 @@ function compter(texte, motif) {
   return texte.split(motif).length - 1;
 }
 
-// Serveur factice des sources du calendrier : sert les jeux de données figiés.
+// Serveur factice des sources du calendrier : sert les jeux de données figés.
 async function demarrerSources() {
   const serveur = http.createServer(async (requete, reponse) => {
     const url = new URL(requete.url ?? "/", `http://localhost:${PORT_SOURCES}`);
@@ -66,14 +66,22 @@ function arreter(serveur) {
   });
 }
 
-async function api(methode, chemin, corps) {
-  const reponse = await fetch(`${urlApplication}/api/organisation/${chemin}`, {
+async function appeler(chemin, methode, corps) {
+  const reponse = await fetch(`${urlApplication}/api/${chemin}`, {
     method: methode,
     headers: { "content-type": "application/json" },
     body: corps === undefined ? undefined : JSON.stringify(corps),
   });
   const texte = await reponse.text();
   return { statut: reponse.status, corps: texte ? JSON.parse(texte) : null };
+}
+
+function api(methode, chemin, corps) {
+  return appeler(`organisation/${chemin}`, methode, corps);
+}
+
+function apiPlanning(methode, chemin, corps) {
+  return appeler(`planning/${chemin}`, methode, corps);
 }
 
 async function page(chemin) {
@@ -293,6 +301,206 @@ try {
     "Le département est supprimé",
   );
   await api("PUT", "configuration", { zoneScolaireCode: "" });
+
+  // Catégories et assignation (Lot 3)
+  const initiales = await apiPlanning("GET", "categories");
+  const nomsInitiaux = initiales.corps.map((categorie) => categorie.nom).sort();
+  verifier(
+    initiales.statut === 200 &&
+      nomsInitiaux.join("|") ===
+        "Déplacement|Intervention|Jour d'école|Télétravail",
+    "EXG-021 : les quatre catégories initiales existent, sans autre catégorie",
+  );
+  const idCategorie = new Map(
+    initiales.corps.map((categorie) => [categorie.nom, categorie.id]),
+  );
+
+  const astreinte = await apiPlanning("POST", "categories", {
+    nom: "Astreinte",
+    couleur: "#6d4c41",
+  });
+  verifier(
+    astreinte.statut === 201 &&
+      astreinte.corps.couleur === "#6D4C41" &&
+      astreinte.corps.archivee === false,
+    "EXG-020 : une catégorie est créée avec sa couleur normalisée",
+  );
+  verifier(
+    (await apiPlanning("POST", "categories", { nom: "ASTREINTE", couleur: "#000000" }))
+      .statut === 409,
+    "EXG-020 : un nom de catégorie en doublon est refusé",
+  );
+  verifier(
+    (await apiPlanning("POST", "categories", { nom: "X", couleur: "rouge" }))
+      .statut === 400,
+    "EXG-020 : une couleur de catégorie invalide est refusée",
+  );
+  const archivage = await apiPlanning("PUT", `categories/${astreinte.corps.id}`, {
+    nom: "Astreinte",
+    couleur: "#6D4C41",
+    archivee: true,
+  });
+  verifier(
+    archivage.statut === 200 && archivage.corps.archivee === true,
+    "EXG-020 : une catégorie est archivée",
+  );
+  const actives = await apiPlanning("GET", "categories");
+  const avecArchivees = await apiPlanning("GET", "categories?archivees=1");
+  verifier(
+    !actives.corps.some((categorie) => categorie.id === astreinte.corps.id) &&
+      avecArchivees.corps.some((categorie) => categorie.id === astreinte.corps.id),
+    "EXG-020 : la catégorie archivée n'est plus proposée mais reste dans l'historique",
+  );
+
+  const logistique = await api("POST", "departements", {
+    nom: "Logistique",
+    couleur: "#00ACC1",
+  });
+  const finance = await api("POST", "departements", {
+    nom: "Finance",
+    couleur: "#5E35B1",
+  });
+  const livraison = await api("POST", "equipes", {
+    departementId: logistique.corps.id,
+    nom: "Livraison",
+    couleur: "#00ACC1",
+  });
+  const compta = await api("POST", "equipes", {
+    departementId: finance.corps.id,
+    nom: "Compta",
+    couleur: "#5E35B1",
+  });
+  const creerPersonne = (nom, email, equipe) =>
+    api("POST", "collaborateurs", {
+      nom,
+      email,
+      equipeId: equipe.corps.id,
+      role: "COLLABORATEUR",
+      dateEntree: "2020-01-01",
+    });
+  const lea = await creerPersonne("Léa Petit", "lea.petit@exemple.fr", livraison);
+  const marc = await creerPersonne("Marc Roux", "marc.roux@exemple.fr", livraison);
+  const nina = await creerPersonne("Nina Blanc", "nina.blanc@exemple.fr", compta);
+  verifier(
+    [logistique, finance, livraison, compta, lea, marc, nina].every(
+      (creation) => creation.statut === 201,
+    ),
+    "L'organisation du scénario d'assignation est créée",
+  );
+
+  const assigner = (cibleType, categorie, date, cibleId, dateFin = date) =>
+    apiPlanning("POST", "assignations", {
+      categorieId: idCategorie.get(categorie),
+      cibleType,
+      cibleId,
+      dateDebut: date,
+      dateFin,
+    });
+
+  const aLea = await assigner("COLLABORATEUR", "Jour d'école", "2026-06-15", lea.corps.id);
+  verifier(
+    aLea.statut === 201 && aLea.corps.nombreEntrees === 1,
+    "EXG-022 : une assignation à un collaborateur crée une seule entrée",
+  );
+  const aService = await assigner("DEPARTEMENT", "Déplacement", "2026-06-16", logistique.corps.id);
+  verifier(
+    aService.statut === 201 && aService.corps.nombreEntrees === 2,
+    "EXG-023 : une assignation à un service crée une entrée par membre",
+  );
+  const aEntreprise = await assigner("ENTREPRISE", "Intervention", "2026-06-17");
+  verifier(
+    aEntreprise.statut === 201 && aEntreprise.corps.nombreEntrees === 3,
+    "EXG-024 : une assignation à l'entreprise crée une entrée par collaborateur actif",
+  );
+  const teletravail = await assigner("COLLABORATEUR", "Télétravail", "2026-06-09", marc.corps.id);
+  verifier(
+    teletravail.statut === 201,
+    "Le télétravail est assigné via sa catégorie dédiée",
+  );
+  verifier(
+    (await assigner("ENTREPRISE", "Intervention", "2010-01-01")).statut === 400,
+    "Une assignation sans collaborateur actif sur la période est refusée",
+  );
+  const aArchivee = await apiPlanning("POST", "assignations", {
+    categorieId: astreinte.corps.id,
+    cibleType: "ENTREPRISE",
+    dateDebut: "2026-06-18",
+    dateFin: "2026-06-18",
+  });
+  verifier(
+    aArchivee.statut === 409,
+    "Une catégorie archivée n'est plus proposée à l'assignation",
+  );
+
+  const juin = await page("/planning?vue=mois&date=2026-06-15");
+  verifier(juin.statut === 200, "Le planning de juin 2026 répond avec le code 200");
+  verifier(
+    compter(juin.html, 'data-categories="Déplacement"') === 2 &&
+      compter(juin.html, 'data-categories="Intervention"') === 3 &&
+      compter(juin.html, 'data-categories="Télétravail"') === 1,
+    "Les entrées de catégories sont affichées dans le planning (2 déplacements, 3 interventions, 1 télétravail)",
+  );
+  verifier(
+    juin.html.includes('data-testid="legende"') &&
+      juin.html.includes('data-categorie="Télétravail"') &&
+      !juin.html.includes('data-categorie="Astreinte"'),
+    "La légende affiche les catégories actives",
+  );
+  verifier(
+    !juin.html.includes('data-conflit="oui"'),
+    "Aucun conflit tant que les assignations ne se chevauchent pas",
+  );
+
+  await assigner("ENTREPRISE", "Jour d'école", "2026-06-16");
+  const conflit = await page("/planning?vue=mois&date=2026-06-15");
+  verifier(
+    compter(conflit.html, 'data-conflit="oui"') === 2 &&
+      conflit.html.includes('data-testid="conflits"'),
+    "EXG-025 : l'assignation entreprise et l'assignation service du même jour sont signalées en conflit",
+  );
+
+  const clientLot3 = new pg.Client({ connectionString: urlBase });
+  await clientLot3.connect();
+  try {
+    const entreeLea = await clientLot3.query(
+      "SELECT e.id FROM entree_planning e JOIN collaborateur c ON c.id = e.collaborateur_id JOIN categorie k ON k.id = e.categorie_id WHERE c.email = 'lea.petit@exemple.fr' AND k.nom = 'Déplacement'",
+    );
+    const arbitrage = await apiPlanning("POST", "arbitrage", {
+      entreeId: entreeLea.rows[0].id,
+    });
+    verifier(arbitrage.statut === 200, "Le manager retient une assignation");
+    const apres = await page("/planning?vue=mois&date=2026-06-15");
+    verifier(
+      compter(apres.html, 'data-conflit="oui"') === 1 &&
+        compter(apres.html, 'data-categories="Déplacement"') === 1,
+      "EXG-025 : seule l'assignation retenue est affichée, l'autre conflit reste à arbitrer",
+    );
+    const ecartee = await clientLot3.query(
+      "SELECT e.retenue FROM entree_planning e JOIN collaborateur c ON c.id = e.collaborateur_id JOIN categorie k ON k.id = e.categorie_id WHERE c.email = 'lea.petit@exemple.fr' AND k.nom = 'Jour d''école' AND e.date_debut = '2026-06-16'",
+    );
+    verifier(
+      ecartee.rows.length === 1 && ecartee.rows[0].retenue === false,
+      "L'entrée non retenue est conservée mais écartée",
+    );
+  } finally {
+    await clientLot3.end();
+  }
+  verifier(
+    (
+      await apiPlanning("POST", "arbitrage", {
+        entreeId: "99999999-9999-4999-8999-999999999999",
+      })
+    ).statut === 404,
+    "L'arbitrage d'une entrée inconnue est refusé",
+  );
+
+  const pageCategories = await page("/categories");
+  verifier(
+    pageCategories.statut === 200 &&
+      pageCategories.html.includes("Télétravail") &&
+      pageCategories.html.includes("(archivée)"),
+    "La page des catégories liste les catégories, archivées comprises",
+  );
 
   // Mode dégradé : sources injoignables pour une année jamais chargée (EXG-008)
   await arreter(sources);

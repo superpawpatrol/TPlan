@@ -14,6 +14,7 @@ import type {
   ZoneScolaire,
 } from "@/lib/calendrier/types";
 import { trouverVacances } from "@/lib/calendrier/vacances";
+import { resoudreJour, type EntreePlanning } from "./assignations";
 
 export type Vue = "semaine" | "mois";
 export const VUES: readonly Vue[] = ["semaine", "mois"];
@@ -57,6 +58,18 @@ export interface CollaborateurGrille {
   zone: ZoneScolaire | null;
 }
 
+export interface EntreeGrille extends EntreePlanning {
+  categorieNom: string;
+  categorieCouleur: string;
+}
+
+export interface EntreeAffichee {
+  id: string;
+  categorieId: string;
+  nom: string;
+  couleur: string;
+}
+
 export interface JourGrille {
   date: string;
   jourSemaine: number;
@@ -69,6 +82,8 @@ export interface CelluleGrille {
   weekEnd: boolean;
   ferie: string | null;
   vacances: string | null;
+  entrees: EntreeAffichee[];
+  conflit: boolean;
 }
 
 export interface LigneGrille {
@@ -91,10 +106,13 @@ function comparer(a: CollaborateurGrille, b: CollaborateurGrille): number {
 }
 
 // Une ligne par collaborateur, une colonne par jour de la période (EXG-003).
+// Les entrées de planning (catégories) sont résolues jour par jour : conflit
+// signalé, entrée retenue seule affichée après arbitrage (EXG-025, QO-014).
 export function construireGrille(
   periode: PeriodeIso,
   collaborateurs: readonly CollaborateurGrille[],
   donnees: DonneesCalendrier,
+  entrees: readonly EntreeGrille[] = [],
 ): Grille {
   const jours: JourGrille[] = genererJours(periode.debut, periode.fin).map(
     (date) => ({
@@ -104,17 +122,44 @@ export function construireGrille(
       ferie: donnees.joursFeries.get(date) ?? null,
     }),
   );
-  const lignes = [...collaborateurs].sort(comparer).map((collaborateur) => ({
-    collaborateur,
-    cellules: jours.map((jour) => ({
-      date: jour.date,
-      weekEnd: jour.weekEnd,
-      ferie: jour.ferie,
-      vacances: collaborateur.zone
-        ? (trouverVacances(jour.date, collaborateur.zone, donnees.vacances)
-            ?.description ?? null)
-        : null,
-    })),
-  }));
+  const parId = new Map(entrees.map((entree) => [entree.id, entree]));
+  const parCollaborateur = new Map<string, EntreeGrille[]>();
+  for (const entree of entrees) {
+    const liste = parCollaborateur.get(entree.collaborateurId) ?? [];
+    liste.push(entree);
+    parCollaborateur.set(entree.collaborateurId, liste);
+  }
+  const lignes = [...collaborateurs].sort(comparer).map((collaborateur) => {
+    const entreesDuCollaborateur = parCollaborateur.get(collaborateur.id) ?? [];
+    return {
+      collaborateur,
+      cellules: jours.map((jour) => {
+        const resolution = resoudreJour(entreesDuCollaborateur, jour.date);
+        return {
+          date: jour.date,
+          weekEnd: jour.weekEnd,
+          ferie: jour.ferie,
+          vacances: collaborateur.zone
+            ? (trouverVacances(jour.date, collaborateur.zone, donnees.vacances)
+                ?.description ?? null)
+            : null,
+          entrees: resolution.affichees.flatMap((affichee) => {
+            const entree = parId.get(affichee.id);
+            return entree
+              ? [
+                  {
+                    id: entree.id,
+                    categorieId: entree.categorieId,
+                    nom: entree.categorieNom,
+                    couleur: entree.categorieCouleur,
+                  },
+                ]
+              : [];
+          }),
+          conflit: resolution.conflit,
+        };
+      }),
+    };
+  });
   return { periode, jours, lignes };
 }

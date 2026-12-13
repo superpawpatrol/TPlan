@@ -3,7 +3,15 @@ import type { Grille } from "@/lib/planning/grille";
 const COULEUR_WEEKEND = "#E0E0E0";
 const COULEUR_FERIE = "#FFE082";
 const COULEUR_VACANCES = "#B3E5FC";
+const COULEUR_CONFLIT = "#D32F2F";
 const JOURS_COURTS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+
+export interface ElementLegende {
+  id: string;
+  nom: string;
+  couleur: string;
+  archivee: boolean;
+}
 
 function couleurCellule(
   weekEnd: boolean,
@@ -22,11 +30,45 @@ function couleurCellule(
   return undefined;
 }
 
-function titreCellule(ferie: string | null, vacances: string | null): string {
-  return [ferie, vacances].filter(Boolean).join(" – ");
+function titreCellule(
+  ferie: string | null,
+  vacances: string | null,
+  categories: string[],
+  conflit: boolean,
+): string {
+  return [
+    ferie,
+    vacances,
+    ...categories,
+    conflit ? "Conflit à arbitrer" : null,
+  ]
+    .filter(Boolean)
+    .join(" – ");
 }
 
-export function GrillePlanning({ grille }: { grille: Grille }) {
+function Pastille({ couleur }: { couleur: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        display: "inline-block",
+        width: "0.9em",
+        height: "0.9em",
+        background: couleur,
+        marginRight: "0.3em",
+        verticalAlign: "middle",
+      }}
+    />
+  );
+}
+
+export function GrillePlanning({
+  grille,
+  legende = [],
+}: {
+  grille: Grille;
+  legende?: ElementLegende[];
+}) {
   const bordure = "1px solid #BDBDBD";
   return (
     <div style={{ overflowX: "auto" }}>
@@ -85,24 +127,58 @@ export function GrillePlanning({ grille }: { grille: Grille }) {
                   data-weekend={cellule.weekEnd ? "oui" : "non"}
                   data-ferie={cellule.ferie ?? undefined}
                   data-vacances={cellule.vacances ? "oui" : "non"}
-                  title={titreCellule(cellule.ferie, cellule.vacances)}
+                  data-categories={
+                    cellule.entrees.length > 0
+                      ? cellule.entrees.map((entree) => entree.nom).join(", ")
+                      : undefined
+                  }
+                  data-conflit={cellule.conflit ? "oui" : undefined}
+                  title={titreCellule(
+                    cellule.ferie,
+                    cellule.vacances,
+                    cellule.entrees.map((entree) => entree.nom),
+                    cellule.conflit,
+                  )}
                   style={{
                     border: bordure,
                     minWidth: "1.6rem",
                     height: "2rem",
+                    padding: 0,
+                    outline: cellule.conflit ? `2px solid ${COULEUR_CONFLIT}` : undefined,
+                    outlineOffset: "-2px",
                     background: couleurCellule(
                       cellule.weekEnd,
                       cellule.ferie,
                       cellule.vacances,
                     ),
                   }}
-                />
+                >
+                  {cellule.entrees.length > 0 ? (
+                    <div style={{ display: "flex", height: "1.9rem" }}>
+                      {cellule.entrees.map((entree) => (
+                        <span
+                          key={entree.id}
+                          style={{
+                            flex: 1,
+                            background: entree.couleur,
+                            color: "#FFFFFF",
+                            fontWeight: "bold",
+                            textAlign: "center",
+                            lineHeight: "1.9rem",
+                          }}
+                        >
+                          {entree.nom.charAt(0)}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      <p style={{ fontSize: "0.8rem" }}>
+      <p data-testid="legende" style={{ fontSize: "0.8rem" }}>
         Légende :{" "}
         <span style={{ background: COULEUR_WEEKEND, padding: "0 0.5rem" }}>
           week-end
@@ -112,6 +188,20 @@ export function GrillePlanning({ grille }: { grille: Grille }) {
         </span>{" "}
         <span style={{ background: COULEUR_VACANCES, padding: "0 0.5rem" }}>
           vacances scolaires
+        </span>{" "}
+        {legende.map((element) => (
+          <span
+            key={element.id}
+            data-categorie={element.nom}
+            style={{ marginRight: "0.75rem", whiteSpace: "nowrap" }}
+          >
+            <Pastille couleur={element.couleur} />
+            {element.nom}
+            {element.archivee ? " (archivée)" : ""}
+          </span>
+        ))}
+        <span style={{ outline: `2px solid ${COULEUR_CONFLIT}`, padding: "0 0.5rem" }}>
+          conflit à arbitrer
         </span>
       </p>
     </div>

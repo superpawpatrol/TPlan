@@ -6,8 +6,9 @@ TPlan est une application web de planning d'équipe : planning personnalisable, 
 
 - Lot 1 : socle technique (structure, outillage, CI, schéma initial, page d'accueil, endpoint de santé).
 - Lot 2 : organisation (départements, équipes, collaborateurs, couleurs), module calendrier France (jours fériés, week-ends, vacances scolaires par zone, cache et mode dégradé) et vue planning d'équipe.
+- Lot 3 : catégories sur mesure (quatre catégories initiales dont le télétravail), assignation à un collaborateur, un service ou toute l'entreprise, affichage dans le planning avec légende, conflits signalés et arbitrés par le manager.
 
-Les télétravail, absences, soldes, catégories, assignations, tableau de bord et l'authentification ne sont pas encore développés. Les spécifications font foi : voir [`docs/specs/`](docs/specs/).
+Les absences, soldes, tableau de bord et l'authentification ne sont pas encore développés ; la déclaration du télétravail avec quota relève du Lot 5. Les spécifications font foi : voir [`docs/specs/`](docs/specs/).
 
 Les tests et l'application n'ont pas été exécutés localement : validation par la CI GitHub Actions.
 
@@ -38,14 +39,22 @@ Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env`
 
 | Adresse | Rôle |
 |---------|------|
-| `/planning` | Grille jours × collaborateurs (vue semaine ou mois, filtres par département et équipe, week-ends, jours fériés, vacances de la zone scolaire) |
+| `/planning` | Grille jours × collaborateurs (vue semaine ou mois, filtres par département et équipe, week-ends, jours fériés, vacances de la zone scolaire, catégories, légende, conflits à arbitrer, assignation) |
+| `/categories` | Création, modification et archivage des catégories |
 | `/organisation` | Gestion des départements, équipes, collaborateurs, couleurs et zone scolaire par défaut |
 | `/api/organisation/{departements, equipes, collaborateurs}` | Liste (GET) et création (POST) |
 | `/api/organisation/{ressource}/{id}` | Modification (PUT) et suppression (DELETE) |
 | `/api/organisation/configuration` | Zone scolaire par défaut (GET, PUT) |
+| `/api/planning/categories` | Liste (GET, `?archivees=1` pour inclure les archivées) et création (POST) ; modification et archivage par PUT sur `/api/planning/categories/{id}` |
+| `/api/planning/assignations` | Assignation à un collaborateur, un département ou l'entreprise (POST) |
+| `/api/planning/arbitrage` | Choix de l'assignation retenue en cas de conflit (POST) |
 | `/api/sante` | Santé de l'application (`?base=1` vérifie aussi PostgreSQL) |
 
-Tant que l'authentification n'est pas livrée, l'écriture de l'organisation est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026).
+Tant que l'authentification n'est pas livrée, toute écriture (organisation, catégories, assignations, arbitrage) est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026, QO-027).
+
+## Catégories et assignation
+
+Une catégorie porte un nom, une couleur et un état archivé ; les quatre catégories initiales (télétravail, déplacement, jour d'école, intervention) sont créées par la migration 0003. Une assignation crée une entrée de planning par collaborateur actif visé, sur toute la période, en jours entiers. Il n'y a aucune priorité automatique : deux catégories différentes le même jour pour un collaborateur forment un conflit, signalé dans le planning, que le manager arbitre avec « Retenir » (QO-014). Conventions et choix par défaut : QO-027 dans [`docs/specs/questions-ouvertes.md`](docs/specs/questions-ouvertes.md).
 
 ## Calendrier France
 
@@ -80,7 +89,7 @@ Données sous Licence Ouverte 2.0 / Etalab 2.0.
 ├── src/db/schema.ts           Schéma ORM
 ├── src/lib/calendrier/        Dates, sources officielles, vacances, synchronisation
 ├── src/lib/organisation/      Validation, service, API d'organisation
-├── src/lib/planning/          Grille et paramètres du planning
+├── src/lib/planning/          Grille, catégories, assignations, conflits, API
 └── tests/                     Tests unitaires et jeux de données figés
 ```
 
@@ -90,7 +99,7 @@ La configuration passe par des variables d'environnement, documentées dans `.en
 
 ## Intégration continue
 
-Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires, analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning et mode dégradé, avec un serveur factice pour les sources du calendrier) et production de l'archive de déploiement.
+Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires, analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning, catégories, assignations, arbitrage et mode dégradé, avec un serveur factice pour les sources du calendrier) et production de l'archive de déploiement.
 
 ## Déploiement
 
