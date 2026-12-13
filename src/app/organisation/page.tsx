@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ZONES_SCOLAIRES } from "@/lib/calendrier/types";
 import { ecritureOrganisationActivee } from "@/lib/config";
 import { obtenirDb } from "@/lib/db";
@@ -167,7 +168,7 @@ export default async function PageOrganisation({ searchParams }: Props) {
     >
       <h1>Organisation</h1>
       <p>
-        <a href="/">Accueil</a> · <a href="/planning">Planning</a>
+        <Link href="/">Accueil</Link> · <Link href="/planning">Planning</Link>
       </p>
       {message ? <p role="status">{message}</p> : null}
       {erreur ? (

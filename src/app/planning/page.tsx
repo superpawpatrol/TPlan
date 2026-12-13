@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GrillePlanning } from "@/components/GrillePlanning";
 import { creerLecteur, creerStockage } from "@/lib/calendrier/depot";
 import { aujourdhuiParis } from "@/lib/calendrier/dates";
@@ -26,6 +27,12 @@ interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
+// Horloge définie hors du rendu : le lint interdit les appels impurs dans le
+// composant.
+function maintenant(): number {
+  return Date.now();
+}
+
 function formaterDate(iso: string): string {
   return new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "long",
@@ -51,7 +58,7 @@ export default async function PagePlanning({ searchParams }: Props) {
         fetchImpl: fetch,
         stockage: creerStockage(db),
         lecteur: creerLecteur(db),
-        maintenant: () => Date.now(),
+        maintenant,
       }),
     ],
   );
@@ -71,7 +78,8 @@ export default async function PagePlanning({ searchParams }: Props) {
     >
       <h1>Planning d’équipe</h1>
       <p>
-        <a href="/">Accueil</a> · <a href="/organisation">Organisation</a>
+        <Link href="/">Accueil</Link> ·{" "}
+        <Link href="/organisation">Organisation</Link>
       </p>
 
       <form method="get" action="/planning">

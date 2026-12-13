@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function PageAccueil() {
   return (
     <main
@@ -13,10 +15,10 @@ export default function PageAccueil() {
       <nav>
         <ul>
           <li>
-            <a href="/planning">Planning</a>
+            <Link href="/planning">Planning</Link>
           </li>
           <li>
-            <a href="/organisation">Organisation</a>
+            <Link href="/organisation">Organisation</Link>
           </li>
         </ul>
       </nav>
