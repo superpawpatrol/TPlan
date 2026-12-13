@@ -123,25 +123,9 @@ jobs:
         run: cat application.log
       # Environnement éphémère de démonstration (QO-031) : seconde base du même
       # service PostgreSQL, détruite avec lui à la fin du job ; aucune donnée de
-      # production.
-      # Next.js renomme son processus : l'arrêt se fait par le port d'écoute.
-      - name: Arrêter l'application du test de bout en bout
-        run: |
-          pids=$(lsof -t -i tcp:3000 -sTCP:LISTEN || true)
-          if [ -n "$pids" ]; then kill $pids; fi
-          for i in $(seq 1 15); do
-            if ! curl --silent --fail http://localhost:3000/api/sante > /dev/null; then
-              exit 0
-            fi
-            sleep 1
-          done
-          pids=$(lsof -t -i tcp:3000 -sTCP:LISTEN || true)
-          if [ -n "$pids" ]; then kill -9 $pids; fi
-          sleep 2
-          if curl --silent --fail http://localhost:3000/api/sante > /dev/null; then
-            echo "L'application du test de bout en bout ne s'est pas arrêtée."
-            exit 1
-          fi
+      # production. L'application de démonstration écoute sur le port 3001 ;
+      # celle du test de bout en bout, sur le port 3000, reste en place jusqu'à
+      # la fin du job.
       - name: Préparer la base de démonstration
         run: |
           set -e
@@ -150,38 +134,40 @@ jobs:
       - name: Démarrer les sources factices et l'application de démonstration
         env:
           DATABASE_URL: postgres://tplan:tplan_ci@localhost:5432/tplan_demo
+          PORT: "3001"
         run: |
           nohup node scripts/sources-factices.mjs > sources.log 2>&1 &
           nohup node .next/standalone/server.js > demo.log 2>&1 &
           for i in $(seq 1 30); do
-            if curl --silent --fail "http://localhost:3000/api/sante?base=1" > /dev/null; then
+            if curl --silent --fail "http://localhost:3001/api/sante?base=1" > /dev/null; then
               exit 0
             fi
             sleep 2
           done
           cat demo.log
+          cat sources.log
           exit 1
       - name: Charger le jeu de démonstration
+        env:
+          BASE_URL: http://localhost:3001
         run: node scripts/demo.mjs
       - name: Vérifier que le chargement refuse une base déjà remplie
+        env:
+          BASE_URL: http://localhost:3001
         run: |
           if node scripts/demo.mjs; then
             echo "Le second chargement aurait dû être refusé."
             exit 1
           fi
       - name: Vérifier les pages de la démonstration
+        env:
+          BASE_URL: http://localhost:3001
         run: node scripts/verifier-demo.mjs
       - name: Afficher les journaux de la démonstration en cas d'échec
         if: failure()
         run: |
           cat demo.log || true
           cat sources.log || true
-      - name: Arrêter les processus de démonstration
-        if: always()
-        run: |
-          pkill -f "scripts/sources-factices.mjs" || true
-          pids=$(lsof -t -i tcp:3000 -sTCP:LISTEN || true)
-          if [ -n "$pids" ]; then kill $pids; fi
       - name: Construire l'archive de déploiement
         run: tar -czf tplan-build.tgz -C .next standalone
       - name: Publier l'archive de déploiement
