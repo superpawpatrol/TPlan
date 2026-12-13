@@ -36,13 +36,31 @@ describe("migrations SQL", () => {
     }
   });
 
-  it("n'insère que les référentiels fixes des zones", () => {
+  it("n'insère que les référentiels fixes des zones et les catégories initiales (EXG-021)", () => {
     const tables = [...sql.matchAll(/INSERT INTO (\w+)/g)].map(
       (correspondance) => correspondance[1],
     );
     expect(tables.length).toBeGreaterThan(0);
     for (const table of tables) {
-      expect(["zone_scolaire", "zone_ferie"]).toContain(table);
+      expect(["zone_scolaire", "zone_ferie", "categorie"]).toContain(table);
     }
+  });
+
+  it("ne crée que les quatre catégories initiales (EXG-021)", () => {
+    const insertion = /INSERT INTO categorie \(nom, couleur\) VALUES([\s\S]*?);/.exec(
+      sql,
+    );
+    if (!insertion) {
+      throw new Error("Insertion des catégories initiales absente des migrations");
+    }
+    const noms = [...insertion[1].matchAll(/\('((?:[^']|'')+)'/g)].map(
+      (correspondance) => correspondance[1].replace(/''/g, "'"),
+    );
+    expect(noms).toEqual([
+      "Télétravail",
+      "Déplacement",
+      "Jour d'école",
+      "Intervention",
+    ]);
   });
 });

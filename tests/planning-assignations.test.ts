@@ -244,7 +244,7 @@ describe("résolution des conflits (EXG-025, QO-014)", () => {
       entreesARouvrir([ecartee], { ...nouvelle, collaborateurId: "bruno" }),
     ).toEqual([]);
     expect(
-      entreesARouvrir([ecartee], { ...nouvelle, dateDebut: "2026-06-11" }),
+      entreesARouvrir([ecartee], { ...nouvelle, dateDebut: "2026-06-10" }),
     ).toEqual(["A"]);
     expect(
       entreesARouvrir([ecartee], { ...nouvelle, dateDebut: "2026-06-11", dateFin: "2026-06-11" }),
