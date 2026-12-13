@@ -2,20 +2,24 @@
 
 Chaque lot suit les règles du projet : branche `lot-N-<nom>`, commits atomiques, Pull Request vers `main`, validation par la CI (lint, tests unitaires, build). Les tests sont écrits mais jamais présentés comme réussis : « non exécuté localement, à valider par la CI ».
 
+Mise à jour du 13 décembre 2026 : alignement sur `questions-ouvertes.md`. Les questions listées ci-dessous sont celles qui restent ouvertes ou partiellement tranchées.
+
 ## Lots
 
 | Lot | Nom | Objectif | Questions à trancher avant démarrage |
 |-----|-----|----------|--------------------------------------|
-| 0 | specifications | Produire les spécifications (ce lot). | Aucune |
-| 1 | socle | Squelette applicatif, CI, déploiement, authentification, rôles, langue française, analyse de secrets. | QO-001, QO-003, QO-005 |
-| 2 | referentiels-planning | Départements, équipes, couleurs, vue planning et filtres. | QO-011 |
-| 3 | calendrier-france | Jours fériés, week-ends, vacances scolaires par zone, chargement des données calendaires. | QO-010, QO-012 |
-| 4 | categories-assignation | Catégories sur mesure et assignation par collaborateur, service ou entreprise. | QO-014 |
-| 5 | teletravail-absences | Télétravail, absences typées, unités de décompte, validation. | QO-002, QO-006, QO-007, QO-008, QO-013, QO-015 |
-| 6 | soldes | Affichage et calcul des soldes, acquisition, report. | QO-004 |
-| 7 | tableau-de-bord | Tableaux de bord par collaborateur et par équipe, comparaison pluriannuelle. | QO-009 |
+| 0 | specifications | Produire les spécifications (ce lot, PR #1) ; Lot 0b : alignement sur les décisions. | Aucune |
+| 1 | socle | Squelette applicatif, CI, déploiement sur serveur Debian dans l'UE, comptes propres à l'application, rôles, langue française, analyse de secrets. | QO-001, QO-005, QO-018, QO-019 |
+| 2 | referentiels-planning | Départements, équipes, couleurs, vue planning et filtres. | Aucune |
+| 3 | calendrier-france | Jours fériés, week-ends, vacances scolaires par zone affichée dans le planning, chargement des données calendaires. | QO-010 |
+| 4 | categories-assignation | Catégories sur mesure et assignation par collaborateur, service ou entreprise, avec arbitrage des conflits par le manager. | Aucune |
+| 5 | teletravail-absences | Télétravail avec quota par collaborateur, absences typées sans motif, unités de décompte. Pas de validation (QO-002). | QO-006, QO-007, QO-008, QO-017 |
+| 6 | soldes | Affichage et calcul des soldes sur l'année civile, acquisition, report. | QO-004 (taux d'acquisition, plafond et expiration du report) |
+| 7 | tableau-de-bord | Tableaux de bord par collaborateur et par équipe : jours par catégorie, taux de présence, taux de télétravail, absences ; comparaison pluriannuelle. | QO-016 |
 
 Ordre justifié par les dépendances : le Lot 3 dépend du Lot 1 ; le Lot 5 dépend des Lots 3 (jours fériés pour le décompte) et 4 (catégorie télétravail, EXG-010) ; le Lot 6 dépend du Lot 5 ; le Lot 7 dépend des Lots 5 et 6.
+
+Questions déjà tranchées, donc retirées des prérequis : QO-002, QO-003, QO-009, QO-011, QO-012, QO-013, QO-014, QO-015.
 
 ## Traçabilité exigences → lots
 
@@ -35,7 +39,7 @@ Ordre justifié par les dépendances : le Lot 3 dépend du Lot 1 ; le Lot 5 dép
 | EXG-012 | F4 | M | 5 |
 | EXG-013 | F4 | M | 5 |
 | EXG-014 | F4 | M | 5 |
-| EXG-015 | F4 | S | 5 |
+| EXG-015 | F4 | W | Hors périmètre (QO-002) |
 | EXG-016 | F5 | M | 6 |
 | EXG-017 | F5 | M | 6 |
 | EXG-018 | F5 | S | 6 |
@@ -54,4 +58,4 @@ Ordre justifié par les dépendances : le Lot 3 dépend du Lot 1 ; le Lot 5 dép
 | EXG-031 | Transverse | M | 1 |
 | EXG-032 | Transverse | M | 1 |
 
-Contrôle : 32 exigences, 32 affectées à un lot (Lot 1 : 4, Lot 2 : 4, Lot 3 : 4, Lot 4 : 6, Lot 5 : 7, Lot 6 : 4, Lot 7 : 3).
+Contrôle : 32 exigences, dont 31 affectées à un lot et 1 hors périmètre (EXG-015). Répartition : Lot 1 : 4, Lot 2 : 4, Lot 3 : 4, Lot 4 : 6, Lot 5 : 6, Lot 6 : 4, Lot 7 : 3.
