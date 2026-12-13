@@ -2,7 +2,7 @@
 
 Modèle logique, indépendant de la pile technique (voir 04-architecture.md). Les attributs marqués « QO-xxx » dépendent d'une question ouverte ou partiellement tranchée.
 
-Mise à jour du 13 décembre 2026 : alignement sur les décisions de `questions-ouvertes.md` (QO-001, 002, 003, 004, 012, 013, 014, 015, 019).
+Mise à jour du 13 décembre 2026 : alignement sur les décisions de `questions-ouvertes.md` (QO-001, 002, 003, 004, 012, 013, 014, 015, 019, 021).
 
 ## Schéma
 
@@ -44,7 +44,7 @@ erDiagram
         string email "identifiant de connexion, QO-003"
         string mot_de_passe_hache "Argon2id, QO-019"
         int echecs_connexion "QO-019"
-        datetime verrouille_jusqu_a "QO-019, QO-021"
+        boolean verrouille "QO-019, QO-021"
         string role "COLLABORATEUR|MANAGER|ADMINISTRATEUR, QO-001"
         date date_entree
         date date_sortie
@@ -136,4 +136,4 @@ erDiagram
 - Les données calendaires sont issues des sources listées dans 05-donnees-calendaires-france.md ; elles sont en lecture seule.
 - Les absences de type `MALADIE` ne portent aucun motif ni justificatif : aucun champ de santé n'est stocké (QO-013).
 - `COLLABORATEUR.mot_de_passe_hache` contient uniquement un hachage Argon2id avec sel unique, jamais un mot de passe en clair (QO-019, EXG-029).
-- `COLLABORATEUR.echecs_connexion` est remis à zéro après une connexion réussie ; à 5 échecs consécutifs, `verrouille_jusqu_a` est renseigné selon la règle de QO-021 (défaut : 15 minutes, déblocage possible par un administrateur).
+- `COLLABORATEUR.echecs_connexion` est remis à zéro après une connexion réussie ou un déblocage ; à 5 échecs consécutifs, `verrouille` passe à vrai et ne repasse à faux que par un déblocage manuel d'un administrateur, sans expiration automatique (QO-021).
