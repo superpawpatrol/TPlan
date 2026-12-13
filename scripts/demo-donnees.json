@@ -1,0 +1,52 @@
+{
+  "zoneParDefaut": "C",
+  "departements": [
+    { "cle": "exploitation", "nom": "Exploitation", "couleur": "#1E88E5" },
+    { "cle": "administration", "nom": "Administration", "couleur": "#8E24AA" }
+  ],
+  "equipes": [
+    { "cle": "atelier", "departement": "exploitation", "nom": "Atelier", "couleur": "#43A047" },
+    { "cle": "livraison", "departement": "exploitation", "nom": "Livraison", "couleur": "#FB8C00" },
+    { "cle": "gestion", "departement": "administration", "nom": "Gestion", "couleur": "#5E35B1" }
+  ],
+  "collaborateurs": [
+    { "cle": "alice", "nom": "Alice Démo", "email": "alice.demo@demo.invalid", "equipe": "atelier", "role": "MANAGER", "dateEntree": "2022-03-01", "dateSortie": null, "zone": "C", "manager": null },
+    { "cle": "bruno", "nom": "Bruno Démo", "email": "bruno.demo@demo.invalid", "equipe": "atelier", "role": "COLLABORATEUR", "dateEntree": "2023-09-04", "dateSortie": null, "zone": "A", "manager": "alice" },
+    { "cle": "chloe", "nom": "Chloé Démo", "email": "chloe.demo@demo.invalid", "equipe": "atelier", "role": "COLLABORATEUR", "dateEntree": "2024-01-08", "dateSortie": null, "zone": "C", "manager": "alice" },
+    { "cle": "david", "nom": "David Démo", "email": "david.demo@demo.invalid", "equipe": "livraison", "role": "MANAGER", "dateEntree": "2021-06-01", "dateSortie": null, "zone": "B", "manager": null },
+    { "cle": "emma", "nom": "Emma Démo", "email": "emma.demo@demo.invalid", "equipe": "livraison", "role": "COLLABORATEUR", "dateEntree": "2025-02-03", "dateSortie": null, "zone": "C", "manager": "david" },
+    { "cle": "farid", "nom": "Farid Démo", "email": "farid.demo@demo.invalid", "equipe": "livraison", "role": "COLLABORATEUR", "dateEntree": "2020-11-16", "dateSortie": null, "zone": "C", "manager": "david" },
+    { "cle": "gaelle", "nom": "Gaëlle Démo", "email": "gaelle.demo@demo.invalid", "equipe": "gestion", "role": "ADMINISTRATEUR", "dateEntree": "2018-01-02", "dateSortie": null, "zone": "C", "manager": null },
+    { "cle": "hugo", "nom": "Hugo Démo", "email": "hugo.demo@demo.invalid", "equipe": "gestion", "role": "COLLABORATEUR", "dateEntree": "2019-05-02", "dateSortie": "2026-09-30", "zone": "C", "manager": "gaelle" }
+  ],
+  "assignations": [
+    { "categorie": "Télétravail", "cible": "COLLABORATEUR", "ref": "bruno", "dateDebut": "2026-06-02", "dateFin": "2026-06-02" },
+    { "categorie": "Télétravail", "cible": "COLLABORATEUR", "ref": "bruno", "dateDebut": "2026-06-09", "dateFin": "2026-06-09" },
+    { "categorie": "Télétravail", "cible": "COLLABORATEUR", "ref": "chloe", "dateDebut": "2026-06-10", "dateFin": "2026-06-10" },
+    { "categorie": "Jour d'école", "cible": "COLLABORATEUR", "ref": "chloe", "dateDebut": "2026-09-14", "dateFin": "2026-09-18" },
+    { "categorie": "Déplacement", "cible": "DEPARTEMENT", "ref": "exploitation", "dateDebut": "2026-05-19", "dateFin": "2026-05-19" },
+    { "categorie": "Intervention", "cible": "ENTREPRISE", "ref": null, "dateDebut": "2026-11-17", "dateFin": "2026-11-17" },
+    { "categorie": "Jour d'école", "cible": "ENTREPRISE", "ref": null, "dateDebut": "2026-06-02", "dateFin": "2026-06-02" }
+  ],
+  "absences": [
+    { "collaborateur": "alice", "type": "Congé", "dateDebut": "2026-07-20", "dateFin": "2026-08-07" },
+    { "collaborateur": "bruno", "type": "Congé", "dateDebut": "2026-04-27", "dateFin": "2026-05-01" },
+    { "collaborateur": "chloe", "type": "Arrêt maladie", "dateDebut": "2026-02-09", "dateFin": "2026-02-11" },
+    { "collaborateur": "david", "type": "Congé", "dateDebut": "2026-12-21", "dateFin": "2027-01-05" },
+    { "collaborateur": "emma", "type": "Congé", "dateDebut": "2026-08-10", "dateFin": "2026-08-14", "portionDebut": "APRES_MIDI" },
+    { "collaborateur": "farid", "type": "Congé spécial", "dateDebut": "2026-03-16", "dateFin": "2026-03-16" },
+    { "collaborateur": "gaelle", "type": "Congé", "dateDebut": "2026-05-04", "dateFin": "2026-05-06" },
+    { "collaborateur": "hugo", "type": "Congé", "dateDebut": "2026-06-15", "dateFin": "2026-06-19" }
+  ],
+  "droits": [
+    { "collaborateur": "alice", "type": "Congé", "annee": 2026, "acquis": 25, "report": 3 },
+    { "collaborateur": "bruno", "type": "Congé", "annee": 2026, "acquis": 25, "report": 0 },
+    { "collaborateur": "chloe", "type": "Congé", "annee": 2026, "acquis": 25, "report": 2 },
+    { "collaborateur": "david", "type": "Congé", "annee": 2026, "acquis": 25, "report": 5 },
+    { "collaborateur": "david", "type": "Congé", "annee": 2027, "acquis": 25, "report": 3 },
+    { "collaborateur": "emma", "type": "Congé", "annee": 2026, "acquis": 25, "report": 0 },
+    { "collaborateur": "farid", "type": "Congé", "annee": 2026, "acquis": 25, "report": 4 },
+    { "collaborateur": "gaelle", "type": "Congé", "annee": 2026, "acquis": 25, "report": 1.5 },
+    { "collaborateur": "hugo", "type": "Congé", "annee": 2026, "acquis": 25, "report": 0 }
+  ]
+}
