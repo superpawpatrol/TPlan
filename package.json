@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "migrate": "node scripts/migrer.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "drizzle-orm": "~0.45.4",
