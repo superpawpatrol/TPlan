@@ -10,10 +10,16 @@ export default function PageAccueil() {
     >
       <h1>TPlan</h1>
       <p>Planning d’équipe.</p>
-      <p>
-        Le socle technique est en place. Aucune fonctionnalité métier n’est
-        encore disponible.
-      </p>
+      <nav>
+        <ul>
+          <li>
+            <a href="/planning">Planning</a>
+          </li>
+          <li>
+            <a href="/organisation">Organisation</a>
+          </li>
+        </ul>
+      </nav>
     </main>
   );
 }
