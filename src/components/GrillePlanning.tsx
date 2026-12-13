@@ -1,4 +1,5 @@
-import type { Grille } from "@/lib/planning/grille";
+import { LEGENDE_ABSENCES } from "@/lib/absences/affichage";
+import type { AbsenceAffichee, Grille } from "@/lib/planning/grille";
 
 const COULEUR_WEEKEND = "#E0E0E0";
 const COULEUR_FERIE = "#FFE082";
@@ -30,15 +31,27 @@ function couleurCellule(
   return undefined;
 }
 
+function libelleAbsence(absence: AbsenceAffichee): string {
+  if (absence.portion === "MATIN") {
+    return `${absence.libelle} (matin)`;
+  }
+  if (absence.portion === "APRES_MIDI") {
+    return `${absence.libelle} (après-midi)`;
+  }
+  return absence.libelle;
+}
+
 function titreCellule(
   ferie: string | null,
   vacances: string | null,
   categories: string[],
   conflit: boolean,
+  absences: string[],
 ): string {
   return [
     ferie,
     vacances,
+    ...absences,
     ...categories,
     conflit ? "Conflit à arbitrer" : null,
   ]
@@ -132,12 +145,18 @@ export function GrillePlanning({
                       ? cellule.entrees.map((entree) => entree.nom).join(", ")
                       : undefined
                   }
+                  data-absence={
+                    cellule.absences
+                      ? cellule.absences.map((absence) => absence.libelle).join(", ")
+                      : undefined
+                  }
                   data-conflit={cellule.conflit ? "oui" : undefined}
                   title={titreCellule(
                     cellule.ferie,
                     cellule.vacances,
                     cellule.entrees.map((entree) => entree.nom),
                     cellule.conflit,
+                    (cellule.absences ?? []).map(libelleAbsence),
                   )}
                   style={{
                     border: bordure,
@@ -153,8 +172,25 @@ export function GrillePlanning({
                     ),
                   }}
                 >
-                  {cellule.entrees.length > 0 ? (
+                  {cellule.entrees.length > 0 || cellule.absences ? (
                     <div style={{ display: "flex", height: "1.9rem" }}>
+                      {(cellule.absences ?? []).map((absence) => (
+                        <span
+                          key={absence.id}
+                          data-absence-portion={absence.portion}
+                          style={{
+                            flex: 1,
+                            background: absence.couleur,
+                            color: "#FFFFFF",
+                            fontWeight: "bold",
+                            textAlign: "center",
+                            lineHeight: "1.9rem",
+                          }}
+                        >
+                          {absence.libelle.charAt(0)}
+                          {absence.portion === "JOURNEE" ? "" : "½"}
+                        </span>
+                      ))}
                       {cellule.entrees.map((entree) => (
                         <span
                           key={entree.id}
@@ -198,6 +234,16 @@ export function GrillePlanning({
             <Pastille couleur={element.couleur} />
             {element.nom}
             {element.archivee ? " (archivée)" : ""}
+          </span>
+        ))}
+        {LEGENDE_ABSENCES.map((element) => (
+          <span
+            key={element.libelle}
+            data-absence-legende={element.libelle}
+            style={{ marginRight: "0.75rem", whiteSpace: "nowrap" }}
+          >
+            <Pastille couleur={element.couleur} />
+            {element.libelle}
           </span>
         ))}
         <span style={{ outline: `2px solid ${COULEUR_CONFLIT}`, padding: "0 0.5rem" }}>
