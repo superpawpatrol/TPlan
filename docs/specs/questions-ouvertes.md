@@ -18,7 +18,7 @@ Chaque question ouverte porte une option par défaut, appliquée tant qu'aucune 
 | QO-014 | Priorité des assignations | À l'appréciation du manager : pas de règle automatique. | Tranchée | Aucun | EXG-025. |
 | QO-015 | Règles de télétravail | Quota adaptable selon le collaborateur. | Partiellement tranchée | Période et unité du quota : voir QO-017. | EXG-009, EXG-010. |
 | QO-018 | Hébergement « local » | Hébergé en local sur un serveur personnel en France (et non chez un hébergeur). | Tranchée | Exploitation du serveur : sauvegardes hors site, disponibilité, exposition réseau, voir QO-020. | 04-architecture.md ; Lot 1. |
-| QO-019 | Sécurité des comptes | Mot de passe d'au moins 20 caractères avec majuscule, minuscule, chiffre et caractère spécial ; hachage SHA-256 ; verrouillage après 5 échecs. | Partiellement tranchée | Algorithme de hachage à reconfirmer : SHA-256 seul est un hachage rapide, déconseillé par l'OWASP pour stocker des mots de passe ; alternative recommandée : Argon2id (ou, à défaut, scrypt ou bcrypt), avec sel unique par mot de passe. Durée du verrouillage et déblocage : voir QO-021. | EXG-029 ; 03-modele-donnees.md ; Lot 1. |
+| QO-019 | Sécurité des comptes | Mot de passe d'au moins 20 caractères avec majuscule, minuscule, chiffre et caractère spécial ; hachage Argon2id avec sel unique (décision du 13 décembre 2026, qui remplace SHA-256 initialement demandé, inadapté au stockage de mots de passe) ; paramètres minimaux OWASP : 19 MiB de mémoire, 2 itérations, parallélisme 1 ; verrouillage après 5 échecs. | Tranchée | Durée du verrouillage et déblocage : voir QO-021. | EXG-029 ; 03-modele-donnees.md ; Lot 1. |
 
 ## Questions ouvertes
 

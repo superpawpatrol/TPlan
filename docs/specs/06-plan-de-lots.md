@@ -9,7 +9,7 @@ Mise à jour du 13 décembre 2026 : alignement sur `questions-ouvertes.md`. Les 
 | Lot | Nom | Objectif | Questions à trancher avant démarrage |
 |-----|-----|----------|--------------------------------------|
 | 0 | specifications | Produire les spécifications (ce lot, PR #1) ; Lot 0b : alignement sur les décisions. | Aucune |
-| 1 | socle | Squelette applicatif, CI, déploiement sur serveur Debian dans l'UE, comptes propres à l'application, rôles, langue française, analyse de secrets. | QO-001, QO-005, QO-018, QO-019 |
+| 1 | socle | Squelette applicatif, CI, déploiement sur un serveur Debian personnel en France, comptes propres à l'application (mots de passe Argon2id, verrouillage après 5 échecs), trois rôles, langue française, analyse de secrets. | QO-020, QO-021 |
 | 2 | referentiels-planning | Départements, équipes, couleurs, vue planning et filtres. | Aucune |
 | 3 | calendrier-france | Jours fériés, week-ends, vacances scolaires par zone affichée dans le planning, chargement des données calendaires. | QO-010 |
 | 4 | categories-assignation | Catégories sur mesure et assignation par collaborateur, service ou entreprise, avec arbitrage des conflits par le manager. | Aucune |
@@ -19,7 +19,7 @@ Mise à jour du 13 décembre 2026 : alignement sur `questions-ouvertes.md`. Les 
 
 Ordre justifié par les dépendances : le Lot 3 dépend du Lot 1 ; le Lot 5 dépend des Lots 3 (jours fériés pour le décompte) et 4 (catégorie télétravail, EXG-010) ; le Lot 6 dépend du Lot 5 ; le Lot 7 dépend des Lots 5 et 6.
 
-Questions déjà tranchées, donc retirées des prérequis : QO-002, QO-003, QO-009, QO-011, QO-012, QO-013, QO-014, QO-015.
+Questions déjà tranchées, donc retirées des prérequis : QO-001, QO-002, QO-003, QO-005, QO-009, QO-011, QO-012, QO-013, QO-014, QO-015, QO-018, QO-019.
 
 ## Traçabilité exigences → lots
 
