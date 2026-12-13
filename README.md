@@ -10,6 +10,7 @@ TPlan est une application web de planning d'équipe : planning personnalisable, 
 - Lot 4 : congés et absences (types d'absence extensibles, unités de décompte jours ouvrés, jours ouvrables ou heures, durée calculée hors week-ends et jours fériés, demi-journées, refus du chevauchement, saisie directe sans validation, affichage dans le planning).
 - Lot 5 : soldes (saisie manuelle de l'acquis et du report par collaborateur, type et année civile, solde restant = acquis + report − pris − planifié, page par collaborateur et par équipe, journal d'audit des modifications de droits).
 - Lot 6 : tableau de bord (jours par catégorie, absences, taux de présence et taux de télétravail, par collaborateur et par équipe, comparaison de deux à cinq années avec écarts en valeur et en pourcentage, tableau et graphique en barres côte à côte).
+- Lot 7 : recette et documentation (matrice de traçabilité des 32 exigences, jeu de démonstration fictif, guides utilisateur, d'administration et d'installation, procédure de déploiement, revue finale des écarts et des risques).
 
 L'acquisition et le report automatiques (EXG-018, EXG-019), la déclaration du télétravail avec quota et l'authentification ne sont pas encore développés. Les spécifications font foi : voir [`docs/specs/`](docs/specs/).
 
@@ -36,7 +37,18 @@ npm run migrate
 npm run dev
 ```
 
-Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env` n'est jamais versionné.
+Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env` n'est jamais versionné. Le guide complet, avec la description de chaque fonctionnalité, est dans [`docs/guides/installation-et-fonctionnalites.md`](docs/guides/installation-et-fonctionnalites.md).
+
+## Documentation
+
+| Document | Contenu |
+|----------|---------|
+| [`docs/guides/installation-et-fonctionnalites.md`](docs/guides/installation-et-fonctionnalites.md) | Installation et description de chaque fonctionnalité |
+| [`docs/guides/guide-utilisateur.md`](docs/guides/guide-utilisateur.md) | Utilisation au quotidien |
+| [`docs/guides/guide-administration.md`](docs/guides/guide-administration.md) | Configuration, paramétrage, calendrier, données personnelles |
+| [`docs/exploitation/deploiement-manuel.md`](docs/exploitation/deploiement-manuel.md) | Déploiement, retour arrière, sauvegardes |
+| [`docs/recette/matrice.md`](docs/recette/matrice.md) | Traçabilité exigences / tests |
+| [`docs/recette/revue-finale.md`](docs/recette/revue-finale.md) | Écarts, risques et décisions attendues |
 
 ## Pages et API
 
@@ -62,7 +74,7 @@ Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env`
 | `/api/tableau-de-bord` | Indicateurs et comparaison (GET, paramètres `vue` = `collaborateur` ou `equipe`, `id`, `annees` = une à cinq années séparées par des virgules) ; 400 filtres invalides, 404 cible inconnue, 503 jours fériés indisponibles |
 | `/api/sante` | Santé de l'application (`?base=1` vérifie aussi PostgreSQL) |
 
-Tant que l'authentification n'est pas livrée, toute écriture (organisation, catégories, assignations, arbitrage, types d'absence, absences, droits de solde) est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026, QO-027, QO-028, QO-029). Le tableau de bord est en lecture seule et ouvert (QO-030).
+Tant que l'authentification n'est pas livrée, toute écriture (organisation, catégories, assignations, arbitrage, types d'absence, absences, droits de solde) est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026, QO-027, QO-028, QO-029). Le tableau de bord est en lecture seule et ouvert (QO-030). La page d'accueil ne propose que le planning, les catégories et l'organisation : les autres pages s'ouvrent par leur adresse.
 
 ## Catégories et assignation
 
@@ -101,6 +113,10 @@ Les jours fériés (API Jours fériés, zone métropole) et les vacances scolair
 
 Données sous Licence Ouverte 2.0 / Etalab 2.0.
 
+## Jeu de démonstration
+
+`npm run demo` charge, par l'API, une organisation entièrement fictive (noms en « Démo », adresses en `.invalid`) sur 2026 et 2027 (QO-031). Il exige `ORGANISATION_ECRITURE_ACTIVEE=true`, des sources calendaires joignables et une base vide ; `BASE_URL` indique l'adresse de l'application (`http://localhost:3000` par défaut). Il ne s'exécute jamais automatiquement et ne doit jamais être lancé sur la base de production.
+
 ## Scripts
 
 | Commande | Rôle |
@@ -113,6 +129,7 @@ Données sous Licence Ouverte 2.0 / Etalab 2.0.
 | `npm run format` / `format:check` | Formatage Prettier |
 | `npm run migrate` | Applique les migrations SQL de `db/migrations` |
 | `npm run e2e` | Test de bout en bout sur une base neuve (application démarrée requise) |
+| `npm run demo` | Charge le jeu de démonstration fictif (base vide, écriture activée) |
 
 ## Structure
 
@@ -121,8 +138,10 @@ Données sous Licence Ouverte 2.0 / Etalab 2.0.
 ├── .github/workflows/ci.yml   Workflow GitHub Actions
 ├── db/migrations/             Migrations SQL numérotées
 ├── docs/specs/                Spécifications (source de vérité)
+├── docs/guides/               Guides d'installation, utilisateur et d'administration
 ├── docs/exploitation/         Procédures d'exploitation
-├── scripts/                   Migrations et test de bout en bout
+├── docs/recette/              Matrice de traçabilité et revue finale
+├── scripts/                   Migrations, test de bout en bout, jeu de démonstration
 ├── src/app/                   Pages et routes (Next.js)
 ├── src/components/            Composants d'interface (graphique en barres du tableau de bord)
 ├── src/db/schema.ts           Schéma ORM
@@ -141,7 +160,7 @@ La configuration passe par des variables d'environnement, documentées dans `.en
 
 ## Intégration continue
 
-Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires, analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning, catégories, assignations, arbitrage, absences, soldes et journal d'audit, tableau de bord, mode dégradé, avec un serveur factice pour les sources du calendrier) et production de l'archive de déploiement.
+Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires (dont la cohérence de la matrice de traçabilité et du jeu de démonstration), analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning, catégories, assignations, arbitrage, absences, soldes et journal d'audit, tableau de bord, mode dégradé, avec un serveur factice pour les sources du calendrier), chargement et vérification du jeu de démonstration sur une seconde base éphémère, et production de l'archive de déploiement.
 
 ## Déploiement
 
