@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualite:
+    name: Qualité (formatage, lint, types, tests unitaires)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+      # Non bloquant au Lot 1 : le code n'a pas pu être formaté sans exécution.
+      # À rendre bloquant dès que le formatage est validé (npm run format).
+      - name: Vérifier le formatage
+        run: npm run format:check
+        continue-on-error: true
+      - name: Lint
+        run: npm run lint
+      - name: Vérifier les types
+        run: npm run typecheck
+      - name: Tests unitaires
+        run: npm test
+      - name: Publier le fichier de verrouillage généré
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-lock
+          path: package-lock.json
+
+  secrets:
+    name: Analyse de secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-e2e:
+    name: Build et test de bout en bout
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: qualite
+    services:
+      postgres:
+        image: postgres:17
+        # Identifiants éphémères, propres au service de test de la CI.
+        env:
+          POSTGRES_USER: tplan
+          POSTGRES_PASSWORD: tplan_ci
+          POSTGRES_DB: tplan_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tplan -d tplan_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://tplan:tplan_ci@localhost:5432/tplan_test
+      PORT: "3000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Installer les dépendances
+        run: npm install --no-audit --no-fund
+      - name: Build
+        run: npm run build
+      - name: Préparer le serveur autonome (contenu de l'archive)
+        run: |
+          set -e
+          cp -r .next/static .next/standalone/.next/static
+          cp -r db scripts .next/standalone/
+          if [ -d public ]; then cp -r public .next/standalone/public; fi
+      - name: Appliquer les migrations
+        run: node .next/standalone/scripts/migrer.mjs
+      - name: Vérifier l'idempotence des migrations
+        run: node .next/standalone/scripts/migrer.mjs
+      - name: Démarrer l'application
+        run: |
+          nohup node .next/standalone/server.js > application.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://localhost:3000/api/sante > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat application.log
+          exit 1
+      - name: Test de bout en bout
+        run: npm run e2e
+      - name: Afficher le journal de l'application en cas d'échec
+        if: failure()
+        run: cat application.log
+      - name: Construire l'archive de déploiement
+        run: tar -czf tplan-build.tgz -C .next standalone
+      - name: Publier l'archive de déploiement
+        uses: actions/upload-artifact@v4
+        with:
+          name: tplan-build
+          path: tplan-build.tgz
