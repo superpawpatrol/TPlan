@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function PageAccueil() {
   return (
     <main
@@ -10,10 +12,16 @@ export default function PageAccueil() {
     >
       <h1>TPlan</h1>
       <p>Planning d’équipe.</p>
-      <p>
-        Le socle technique est en place. Aucune fonctionnalité métier n’est
-        encore disponible.
-      </p>
+      <nav>
+        <ul>
+          <li>
+            <Link href="/planning">Planning</Link>
+          </li>
+          <li>
+            <Link href="/organisation">Organisation</Link>
+          </li>
+        </ul>
+      </nav>
     </main>
   );
 }

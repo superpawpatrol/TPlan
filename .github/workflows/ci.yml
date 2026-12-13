@@ -80,6 +80,12 @@ jobs:
     env:
       DATABASE_URL: postgres://tplan:tplan_ci@localhost:5432/tplan_test
       PORT: "3000"
+      # Écriture de l'organisation activée pour le test (QO-026).
+      ORGANISATION_ECRITURE_ACTIVEE: "true"
+      # Sources du calendrier : serveur factice local démarré par scripts/e2e.mjs
+      # (aucun appel aux services externes pendant la CI).
+      URL_JOURS_FERIES: http://localhost:4010/jours-feries
+      URL_CALENDRIER_SCOLAIRE: http://localhost:4010/records
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
