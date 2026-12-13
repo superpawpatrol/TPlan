@@ -1,0 +1,23 @@
+{
+  "total_count": 18,
+  "results": [
+    { "description": "Vacances de la Toussaint", "population": "-", "start_date": "2026-10-16T22:00:00+00:00", "end_date": "2026-11-01T23:00:00+00:00", "location": "Lyon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de la Toussaint", "population": "-", "start_date": "2026-10-16T22:00:00+00:00", "end_date": "2026-11-01T23:00:00+00:00", "location": "Lille", "zones": "Zone B", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de la Toussaint", "population": "-", "start_date": "2026-10-16T22:00:00+00:00", "end_date": "2026-11-01T23:00:00+00:00", "location": "Paris", "zones": "Zone C", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de Noël", "population": "-", "start_date": "2026-12-18T23:00:00+00:00", "end_date": "2027-01-03T23:00:00+00:00", "location": "Lyon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de Noël", "population": "-", "start_date": "2026-12-18T23:00:00+00:00", "end_date": "2027-01-03T23:00:00+00:00", "location": "Bordeaux", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de Noël", "population": "-", "start_date": "2026-12-18T23:00:00+00:00", "end_date": "2027-01-03T23:00:00+00:00", "location": "Lille", "zones": "Zone B", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de Noël", "population": "-", "start_date": "2026-12-18T23:00:00+00:00", "end_date": "2027-01-03T23:00:00+00:00", "location": "Paris", "zones": "Zone C", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances d'Hiver", "population": "-", "start_date": "2027-02-12T23:00:00+00:00", "end_date": "2027-02-28T23:00:00+00:00", "location": "Lyon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances d'Hiver", "population": "-", "start_date": "2027-02-19T23:00:00+00:00", "end_date": "2027-03-07T23:00:00+00:00", "location": "Lille", "zones": "Zone B", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances d'Hiver", "population": "-", "start_date": "2027-02-05T23:00:00+00:00", "end_date": "2027-02-21T23:00:00+00:00", "location": "Paris", "zones": "Zone C", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances d'Hiver", "population": "-", "start_date": "2027-02-05T23:00:00+00:00", "end_date": "2027-02-21T23:00:00+00:00", "location": "Toulouse", "zones": "Zone C", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de Printemps", "population": "-", "start_date": "2027-04-09T22:00:00+00:00", "end_date": "2027-04-25T22:00:00+00:00", "location": "Lyon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de la Toussaint", "population": "-", "start_date": "2026-10-16T22:00:00+00:00", "end_date": "2026-11-01T23:00:00+00:00", "location": "Corse", "zones": "Corse", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances d'Été", "population": "Enseignants", "start_date": "2027-07-02T22:00:00+00:00", "end_date": "2027-08-31T22:00:00+00:00", "location": "Lyon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Début des Grandes Vacances", "population": "Second degré", "start_date": "2027-07-02T22:00:00+00:00", "end_date": "2027-07-02T22:00:00+00:00", "location": "Lyon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de Noël", "population": "-", "end_date": "2027-01-03T23:00:00+00:00", "location": "Dijon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de Printemps", "population": "Enseignants", "start_date": "2027-04-09T22:00:00+00:00", "end_date": "2027-04-25T22:00:00+00:00", "location": "Lyon", "zones": "Zone A", "annee_scolaire": "2026-2027" },
+    { "description": "Vacances de la Toussaint", "population": "-", "start_date": "pas une date", "end_date": "2026-11-01T23:00:00+00:00", "location": "Nice", "zones": "Zone B", "annee_scolaire": "2026-2027" }
+  ]
+}
