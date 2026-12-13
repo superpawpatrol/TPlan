@@ -121,6 +121,59 @@ jobs:
       - name: Afficher le journal de l'application en cas d'échec
         if: failure()
         run: cat application.log
+      # Environnement éphémère de démonstration (QO-031) : seconde base du même
+      # service PostgreSQL, détruite avec lui à la fin du job ; aucune donnée de
+      # production.
+      - name: Arrêter l'application du test de bout en bout
+        run: |
+          pkill -f ".next/standalone/server.js" || true
+          for i in $(seq 1 15); do
+            if ! curl --silent --fail http://localhost:3000/api/sante > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "L'application du test de bout en bout ne s'est pas arrêtée."
+          exit 1
+      - name: Préparer la base de démonstration
+        run: |
+          set -e
+          PGPASSWORD=tplan_ci psql -h localhost -U tplan -d tplan_test -c "CREATE DATABASE tplan_demo"
+          DATABASE_URL=postgres://tplan:tplan_ci@localhost:5432/tplan_demo node .next/standalone/scripts/migrer.mjs
+      - name: Démarrer les sources factices et l'application de démonstration
+        env:
+          DATABASE_URL: postgres://tplan:tplan_ci@localhost:5432/tplan_demo
+        run: |
+          nohup node scripts/sources-factices.mjs > sources.log 2>&1 &
+          nohup node .next/standalone/server.js > demo.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --silent --fail "http://localhost:3000/api/sante?base=1" > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat demo.log
+          exit 1
+      - name: Charger le jeu de démonstration
+        run: node scripts/demo.mjs
+      - name: Vérifier que le chargement refuse une base déjà remplie
+        run: |
+          if node scripts/demo.mjs; then
+            echo "Le second chargement aurait dû être refusé."
+            exit 1
+          fi
+      - name: Vérifier les pages de la démonstration
+        run: node scripts/verifier-demo.mjs
+      - name: Afficher les journaux de la démonstration en cas d'échec
+        if: failure()
+        run: |
+          cat demo.log || true
+          cat sources.log || true
+      - name: Arrêter les processus de démonstration
+        if: always()
+        run: |
+          pkill -f "scripts/sources-factices.mjs" || true
+          pkill -f ".next/standalone/server.js" || true
       - name: Construire l'archive de déploiement
         run: tar -czf tplan-build.tgz -C .next standalone
       - name: Publier l'archive de déploiement
