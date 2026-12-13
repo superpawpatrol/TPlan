@@ -4,7 +4,7 @@ Légende : priorité MoSCoW (M = Must, S = Should, C = Could, W = Won't pour l'i
 
 Tous les critères sont à valider par la CI (tests écrits, non exécutés localement).
 
-Mise à jour du 13 décembre 2026 : alignement sur les décisions enregistrées dans `questions-ouvertes.md` (QO-002, 003, 004, 009, 012, 013, 014, 015).
+Mise à jour du 13 décembre 2026 : alignement sur les décisions enregistrées dans `questions-ouvertes.md` (QO-001, 002, 003, 004, 009, 012, 013, 014, 015, 019).
 
 ## F1 – Planning d'équipe personnalisable
 
@@ -80,7 +80,7 @@ Métriques retenues (QO-009) : jours par catégorie, taux de présence, taux de 
 
 | ID | Priorité | Exigence | Critères d'acceptation (Given/When/Then) |
 |----|----------|----------|------------------------------------------|
-| EXG-029 | M | Authentifier les utilisateurs par un compte propre à l'application en v1 ; mots de passe stockés sous forme hachée – QO-003, QO-019. | Given un visiteur non authentifié, When il ouvre une page du planning, Then il est redirigé vers l'authentification. Given des identifiants valides, When il se connecte, Then il accède à son planning ; Given un mot de passe erroné, When il se connecte, Then l'accès est refusé. |
-| EXG-030 | S | Gérer des rôles et permissions (collaborateur, manager, administrateur par défaut) – QO-001. | Given un collaborateur sans rôle d'administration, When il tente de créer une équipe, Then l'action est refusée. |
+| EXG-029 | M | Authentifier les utilisateurs par un compte propre à l'application en v1. Mot de passe d'au moins 20 caractères avec majuscule, minuscule, chiffre et caractère spécial ; stockage haché avec Argon2id et un sel unique par mot de passe ; verrouillage du compte après 5 échecs consécutifs (durée et déblocage : QO-021) – QO-003, QO-019. | Given un visiteur non authentifié, When il ouvre une page du planning, Then il est redirigé vers l'authentification. Given des identifiants valides, When il se connecte, Then il accède à son planning. Given un mot de passe erroné, When il se connecte, Then l'accès est refusé. Given 5 échecs consécutifs, When un 6e essai est fait avec le bon mot de passe, Then le compte est verrouillé et l'accès refusé. Given un mot de passe de 12 caractères, When il est proposé à la création, Then il est refusé avec un message explicite. Given la base de données, When on lit un mot de passe stocké, Then il s'agit d'un hachage Argon2id et jamais du mot de passe en clair. |
+| EXG-030 | S | Gérer des rôles et permissions : collaborateur, manager, administrateur – QO-001. | Given un collaborateur sans rôle d'administration, When il tente de créer une équipe, Then l'action est refusée. |
 | EXG-031 | M | Interface et messages en français. | Given l'application, When une page s'affiche, Then tous les libellés sont en français. |
 | EXG-032 | M | Aucun secret dans le code ; configuration par variables d'environnement ou secrets GitHub. | Given le dépôt, When la CI exécute l'analyse de secrets, Then aucun secret n'est détecté. |
