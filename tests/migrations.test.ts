@@ -11,6 +11,16 @@ const sql = fichiers
   .map((nom) => readFileSync(path.join(dossier, nom), "utf8"))
   .join("\n");
 
+function nomsInseres(motif: RegExp): string[] {
+  const insertion = motif.exec(sql);
+  if (!insertion) {
+    throw new Error(`Insertion absente des migrations : ${motif.source}`);
+  }
+  return [...insertion[1].matchAll(/\('((?:[^']|'')+)'/g)].map(
+    (correspondance) => correspondance[1].replace(/''/g, "'"),
+  );
+}
+
 describe("migrations SQL", () => {
   it("nomme les migrations NNNN_nom.sql avec une numérotation continue", () => {
     expect(fichiers.length).toBeGreaterThan(0);
@@ -36,31 +46,54 @@ describe("migrations SQL", () => {
     }
   });
 
-  it("n'insère que les référentiels fixes des zones et les catégories initiales (EXG-021)", () => {
+  it("n'insère que les référentiels fixes des zones, les catégories et les types d'absence initiaux", () => {
     const tables = [...sql.matchAll(/INSERT INTO (\w+)/g)].map(
       (correspondance) => correspondance[1],
     );
     expect(tables.length).toBeGreaterThan(0);
     for (const table of tables) {
-      expect(["zone_scolaire", "zone_ferie", "categorie"]).toContain(table);
+      expect([
+        "zone_scolaire",
+        "zone_ferie",
+        "categorie",
+        "type_absence",
+      ]).toContain(table);
     }
   });
 
   it("ne crée que les quatre catégories initiales (EXG-021)", () => {
-    const insertion = /INSERT INTO categorie \(nom, couleur\) VALUES([\s\S]*?);/.exec(
-      sql,
-    );
-    if (!insertion) {
-      throw new Error("Insertion des catégories initiales absente des migrations");
-    }
-    const noms = [...insertion[1].matchAll(/\('((?:[^']|'')+)'/g)].map(
-      (correspondance) => correspondance[1].replace(/''/g, "'"),
-    );
-    expect(noms).toEqual([
+    expect(
+      nomsInseres(/INSERT INTO categorie \(nom, couleur\) VALUES([\s\S]*?);/),
+    ).toEqual([
       "Télétravail",
       "Déplacement",
       "Jour d'école",
       "Intervention",
     ]);
+  });
+
+  it("ne crée que les quatre types d'absence initiaux (EXG-011)", () => {
+    expect(
+      nomsInseres(
+        /INSERT INTO type_absence \(nom, famille, unite, debite_solde\) VALUES([\s\S]*?);/,
+      ),
+    ).toEqual(["Congé", "Arrêt maladie", "Congé spécial", "Congé parental"]);
+  });
+
+  it("déclare les familles et unités des types initiaux dans les valeurs autorisées", () => {
+    const insertion =
+      /INSERT INTO type_absence \(nom, famille, unite, debite_solde\) VALUES([\s\S]*?);/.exec(
+        sql,
+      );
+    const lignes = [
+      ...(insertion?.[1] ?? "").matchAll(
+        /\('(?:[^']|'')+', '([A-Z_]+)', '([A-Z_]+)', (true|false)\)/g,
+      ),
+    ];
+    expect(lignes).toHaveLength(4);
+    for (const [, famille, unite] of lignes) {
+      expect(["CONGE", "MALADIE", "SPECIAL", "PARENTAL"]).toContain(famille);
+      expect(["JOURS_OUVRES", "JOURS_OUVRABLES", "HEURES"]).toContain(unite);
+    }
   });
 });
