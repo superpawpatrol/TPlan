@@ -107,6 +107,8 @@ export function chevauche(a: PlageAbsence, b: PlageAbsence): boolean {
 
 // Années de la période pour lesquelles aucun jour férié n'est connu : le
 // décompte serait faux (des jours fériés seraient comptés comme travaillés).
+// À appeler avec une période d'années entières : une période sans jour férié
+// (du 4 au 5 mai) ne signifie pas que l'année n'a pas de données.
 export function anneesSansJoursFeries(
   periode: PeriodeIso,
   joursFeries: JoursFeries,
@@ -122,4 +124,13 @@ export function anneesSansJoursFeries(
     }
   }
   return manquantes;
+}
+
+// Période étendue du 1er janvier de la première année au 31 décembre de la
+// dernière : le calendrier est chargé et vérifié par année entière.
+export function periodeAnneesCompletes(periode: PeriodeIso): PeriodeIso {
+  return {
+    debut: `${anneeDe(periode.debut)}-01-01`,
+    fin: `${anneeDe(periode.fin)}-12-31`,
+  };
 }
