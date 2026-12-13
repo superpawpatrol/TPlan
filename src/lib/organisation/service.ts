@@ -183,6 +183,19 @@ const colonnesCollaborateur = {
   dateSortie: collaborateur.dateSortie,
 };
 
+export type LigneCollaborateur = Pick<
+  typeof collaborateur.$inferSelect,
+  | "id"
+  | "nom"
+  | "email"
+  | "role"
+  | "equipeId"
+  | "managerId"
+  | "zoneScolaireCode"
+  | "dateEntree"
+  | "dateSortie"
+>;
+
 const MESSAGE_REFERENCE_COLLABORATEUR =
   "L'équipe ou le manager indiqué n'existe pas, ou la zone scolaire est inconnue.";
 const MESSAGE_EMAIL = "Cette adresse e-mail est déjà utilisée.";
@@ -200,13 +213,13 @@ export async function listerCollaborateurs(db: Db) {
 export async function creerCollaborateur(
   db: Db,
   donnees: DonneesCollaborateur,
-) {
+): Promise<ResultatService<LigneCollaborateur>> {
   try {
     const [ligne] = await db
       .insert(collaborateur)
       .values({ ...donnees, motDePasseHache: "" })
       .returning(colonnesCollaborateur);
-    return { ok: true, valeur: ligne } as const;
+    return { ok: true, valeur: ligne };
   } catch (erreur) {
     return echec(erreur, MESSAGE_REFERENCE_COLLABORATEUR, MESSAGE_EMAIL);
   }
@@ -216,13 +229,13 @@ export async function modifierCollaborateur(
   db: Db,
   id: string,
   donnees: DonneesCollaborateur,
-) {
+): Promise<ResultatService<LigneCollaborateur>> {
   if (donnees.managerId === id) {
     return {
       ok: false,
       statut: 400,
       erreurs: ["Un collaborateur ne peut pas être son propre manager."],
-    } as const;
+    };
   }
   try {
     const [ligne] = await db
@@ -230,7 +243,7 @@ export async function modifierCollaborateur(
       .set(donnees)
       .where(eq(collaborateur.id, id))
       .returning(colonnesCollaborateur);
-    return ligne ? ({ ok: true, valeur: ligne } as const) : INTROUVABLE;
+    return ligne ? { ok: true, valeur: ligne } : INTROUVABLE;
   } catch (erreur) {
     return echec(erreur, MESSAGE_REFERENCE_COLLABORATEUR, MESSAGE_EMAIL);
   }
