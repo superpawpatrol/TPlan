@@ -8,8 +8,9 @@ TPlan est une application web de planning d'équipe : planning personnalisable, 
 - Lot 2 : organisation (départements, équipes, collaborateurs, couleurs), module calendrier France (jours fériés, week-ends, vacances scolaires par zone, cache et mode dégradé) et vue planning d'équipe.
 - Lot 3 : catégories sur mesure (quatre catégories initiales dont le télétravail), assignation à un collaborateur, un service ou toute l'entreprise, affichage dans le planning avec légende, conflits signalés et arbitrés par le manager.
 - Lot 4 : congés et absences (types d'absence extensibles, unités de décompte jours ouvrés, jours ouvrables ou heures, durée calculée hors week-ends et jours fériés, demi-journées, refus du chevauchement, saisie directe sans validation, affichage dans le planning).
+- Lot 5 : soldes (saisie manuelle de l'acquis et du report par collaborateur, type et année civile, solde restant = acquis + report − pris − planifié, page par collaborateur et par équipe, journal d'audit des modifications de droits).
 
-Les soldes, le tableau de bord, la déclaration du télétravail avec quota et l'authentification ne sont pas encore développés. Les spécifications font foi : voir [`docs/specs/`](docs/specs/).
+L'acquisition et le report automatiques (EXG-018, EXG-019), le tableau de bord, la déclaration du télétravail avec quota et l'authentification ne sont pas encore développés. Les spécifications font foi : voir [`docs/specs/`](docs/specs/).
 
 Les tests et l'application n'ont pas été exécutés localement : validation par la CI GitHub Actions.
 
@@ -43,6 +44,7 @@ Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env`
 | `/planning` | Grille jours × collaborateurs (vue semaine ou mois, filtres par département et équipe, week-ends, jours fériés, vacances de la zone scolaire, catégories, absences, légende, conflits à arbitrer, assignation) |
 | `/categories` | Création, modification et archivage des catégories |
 | `/absences` | Saisie des absences, liste de l'année avec durée et unité, gestion des types d'absence |
+| `/soldes` | Soldes par collaborateur et par type pour une année civile, filtre par équipe, totaux par type, saisie de l'acquis et du report, journal d'audit |
 | `/organisation` | Gestion des départements, équipes, collaborateurs, couleurs et zone scolaire par défaut |
 | `/api/organisation/{departements, equipes, collaborateurs}` | Liste (GET) et création (POST) |
 | `/api/organisation/{ressource}/{id}` | Modification (PUT) et suppression (DELETE) |
@@ -52,9 +54,12 @@ Renseigner `DATABASE_URL` dans `.env` avant `npm run migrate`. Le fichier `.env`
 | `/api/planning/arbitrage` | Choix de l'assignation retenue en cas de conflit (POST) |
 | `/api/absences/types` | Liste (GET) et création (POST) des types d'absence ; modification par PUT sur `/api/absences/types/{id}` |
 | `/api/absences/absences` | Liste (GET, filtres `collaborateurId`, `debut`, `fin`) et saisie (POST) des absences |
+| `/api/soldes/soldes` | Soldes calculés (GET, filtres `annee` et `equipeId`) |
+| `/api/soldes/droits` | Saisie de l'acquis et du report (POST : 201 à la création, 200 à la modification) |
+| `/api/soldes/journal` | Journal d'audit en lecture seule (GET, filtres `collaborateurId` et `annee`) |
 | `/api/sante` | Santé de l'application (`?base=1` vérifie aussi PostgreSQL) |
 
-Tant que l'authentification n'est pas livrée, toute écriture (organisation, catégories, assignations, arbitrage, types d'absence, absences) est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026, QO-027, QO-028).
+Tant que l'authentification n'est pas livrée, toute écriture (organisation, catégories, assignations, arbitrage, types d'absence, absences, droits de solde) est désactivée par défaut : elle s'active avec `ORGANISATION_ECRITURE_ACTIVEE=true` (QO-026, QO-027, QO-028, QO-029).
 
 ## Catégories et assignation
 
@@ -69,6 +74,12 @@ Quatre types d'absence sont créés par la migration 0004 (congé, arrêt maladi
 - heures : jours ouvrés × heures par jour du collaborateur (7 par défaut).
 
 La durée est calculée à la saisie, une demi-journée valant la moitié. Si les jours fériés d'une année de la période sont indisponibles, la saisie est refusée. Aucune validation n'est nécessaire (QO-002), aucun motif n'est stocké et le type « maladie » s'affiche « Absent » (QO-013). Les définitions sont dans [`docs/specs/01-glossaire.md`](docs/specs/01-glossaire.md) ; aucune règle légale n'est appliquée, les conventions et choix par défaut sont dans QO-028 de [`docs/specs/questions-ouvertes.md`](docs/specs/questions-ouvertes.md).
+
+## Soldes
+
+Le solde est calculé à l'affichage, par collaborateur, par type d'absence qui débite le solde et par année civile (1er janvier au 31 décembre) : restant = acquis + report − pris − planifié, dans l'unité du type. L'acquis et le report sont saisis à la main : le taux d'acquisition, le plafond et l'expiration du report ne sont pas décidés (QO-004), donc ni l'acquisition mensuelle ni le report automatique ne sont développés (EXG-018 et EXG-019).
+
+Une absence compte en entier pour l'année de sa date de début ; elle est « prise » si elle a commencé au plus tard à la date du jour (Europe/Paris), « planifiée » sinon. Un solde négatif est affiché et signalé, sans blocage. Chaque modification de l'acquis ou du report est conservée dans un journal d'audit en lecture seule (migration 0005) ; l'auteur reste vide tant que l'authentification n'est pas livrée. Les conventions et choix par défaut sont dans QO-029 de [`docs/specs/questions-ouvertes.md`](docs/specs/questions-ouvertes.md).
 
 ## Calendrier France
 
@@ -105,6 +116,7 @@ Données sous Licence Ouverte 2.0 / Etalab 2.0.
 ├── src/lib/calendrier/        Dates, sources officielles, vacances, synchronisation
 ├── src/lib/organisation/      Validation, service, API d'organisation
 ├── src/lib/planning/          Grille, catégories, assignations, conflits, API
+├── src/lib/soldes/            Calcul du solde, validation, service, journal, API des soldes
 └── tests/                     Tests unitaires et jeux de données figés
 ```
 
@@ -114,7 +126,7 @@ La configuration passe par des variables d'environnement, documentées dans `.en
 
 ## Intégration continue
 
-Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires, analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning, catégories, assignations, arbitrage, absences et mode dégradé, avec un serveur factice pour les sources du calendrier) et production de l'archive de déploiement.
+Chaque Pull Request vers `main` exécute : formatage (non bloquant), lint, vérification des types, tests unitaires, analyse de secrets, build, migrations sur PostgreSQL, test de bout en bout (organisation, planning, catégories, assignations, arbitrage, absences, soldes et journal d'audit, mode dégradé, avec un serveur factice pour les sources du calendrier) et production de l'archive de déploiement.
 
 ## Déploiement
 

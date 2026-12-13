@@ -9,8 +9,8 @@ const tablesOrm = Object.values(schema).filter((valeur) =>
 ) as PgTable[];
 
 describe("schéma ORM et modèle de données", () => {
-  it("lit 14 entités dans le modèle de données", () => {
-    expect(lireEntitesSpec()).toHaveLength(14);
+  it("lit 15 entités dans le modèle de données", () => {
+    expect(lireEntitesSpec()).toHaveLength(15);
   });
 
   it("déclare une table ORM pour chaque entité", () => {

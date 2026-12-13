@@ -2,7 +2,7 @@
 
 Modèle logique, indépendant de la pile technique (voir 04-architecture.md). Les attributs marqués « QO-xxx » dépendent d'une question ouverte ou partiellement tranchée.
 
-Mise à jour du 13 décembre 2026 : alignement sur les décisions de `questions-ouvertes.md` (QO-001, 002, 003, 004, 012, 013, 014, 015, 019, 021).
+Mise à jour du 13 décembre 2026 : alignement sur les décisions de `questions-ouvertes.md` (QO-001, 002, 003, 004, 012, 013, 014, 015, 019, 021). Ajout de l'entité `JOURNAL_SOLDE` au Lot 5 (QO-029).
 
 ## Schéma
 
@@ -13,9 +13,11 @@ erDiagram
     COLLABORATEUR ||--o{ ENTREE_PLANNING : possede
     COLLABORATEUR ||--o{ ABSENCE : saisit
     COLLABORATEUR ||--o{ SOLDE : detient
+    COLLABORATEUR ||--o{ JOURNAL_SOLDE : concerne
     COLLABORATEUR ||--o| COLLABORATEUR : manager_de
     TYPE_ABSENCE ||--o{ ABSENCE : qualifie
     TYPE_ABSENCE ||--o{ SOLDE : concerne
+    TYPE_ABSENCE ||--o{ JOURNAL_SOLDE : concerne
     CATEGORIE ||--o{ ENTREE_PLANNING : classe
     CATEGORIE ||--o{ ASSIGNATION : appliquee_par
     ASSIGNATION ||--o{ ENTREE_PLANNING : genere
@@ -104,6 +106,17 @@ erDiagram
         decimal acquis "QO-004"
         decimal report "QO-004"
     }
+    JOURNAL_SOLDE {
+        uuid id PK
+        uuid collaborateur_id FK
+        uuid type_absence_id FK
+        int annee "QO-029"
+        string champ "ACQUIS|REPORT, QO-029"
+        decimal ancienne_valeur "vide à la création de la ligne SOLDE, QO-029"
+        decimal nouvelle_valeur "QO-029"
+        timestamp modifie_le "QO-029"
+        uuid auteur_id FK "vide avant EXG-029, QO-029"
+    }
     ZONE_SCOLAIRE {
         string code PK "A|B|C"
     }
@@ -128,6 +141,7 @@ erDiagram
 ## Règles de gestion
 
 - `SOLDE` ne stocke que `acquis` et `report` par année civile ; `pris`, `planifié` et `restant` sont calculés à partir des `ABSENCE` selon la date du jour. Il n'y a pas d'étape de validation (QO-002).
+- Toute modification de `SOLDE.acquis` ou de `SOLDE.report` est conservée dans `JOURNAL_SOLDE`, en lecture seule, une ligne par champ modifié (QO-029).
 - `ABSENCE` n'a pas de statut de validation : une absence enregistrée est immédiatement prise en compte.
 - `ABSENCE.duree_calculee` est exprimée dans l'unité de `TYPE_ABSENCE.unite`, hors week-ends et jours fériés selon l'unité (EXG-013).
 - `ASSIGNATION` génère des `ENTREE_PLANNING`. En cas de conflit, aucune priorité automatique : le manager arbitre et `ENTREE_PLANNING.retenue` désigne l'entrée affichée (EXG-025, QO-014).
