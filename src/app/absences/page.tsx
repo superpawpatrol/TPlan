@@ -252,7 +252,7 @@ export default async function PageAbsences({ searchParams }: Props) {
         <h2>Types d’absence</h2>
         <p>
           L’unité de décompte d’un type ne peut plus changer dès qu’une
-          absence de ce type existe. Les jours féris de France métropolitaine
+          absence de ce type existe. Les jours fériés de France métropolitaine
           sont exclus du décompte.
         </p>
         <ul data-testid="liste-types">
