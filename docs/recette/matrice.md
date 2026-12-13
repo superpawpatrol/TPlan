@@ -5,7 +5,7 @@ Source des exigences : [`docs/specs/02-exigences.md`](../specs/02-exigences.md) 
 ## Lecture de la matrice
 
 - Tests unitaires : fichiers de `tests/` exécutés par `npm test` (Vitest).
-- Scénarios de bout en bout : vérifications de `scripts/e2e.mjs`, reprées par l'identifiant d'exigence (par exemple « EXG-013 ») au début de leur message ; exécutées par `npm run e2e` sur la base PostgreSQL éphémère de la CI.
+- Scénarios de bout en bout : vérifications de `scripts/e2e.mjs`, repérées par l'identifiant d'exigence (par exemple « EXG-013 ») au début de leur message ; exécutées par `npm run e2e` sur la base PostgreSQL éphémère de la CI.
 - Statuts : **couvert** (chaque critère d'acceptation de ce qui est développé a au moins un test écrit), **partiel** (une partie seulement), **non couvert** (aucun test écrit, ou fonctionnalité non développée), **hors périmètre** (EXG-015, QO-002).
 - Le statut mesure l'existence de tests écrits. Aucun test n'est présenté comme réussi : tous restent « non exécuté localement, à valider par la CI », et le résultat se lit dans l'exécution GitHub Actions concernée.
 
