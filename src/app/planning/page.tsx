@@ -3,13 +3,14 @@ import { GrillePlanning } from "@/components/GrillePlanning";
 import { creerLecteur, creerStockage } from "@/lib/calendrier/depot";
 import { aujourdhuiParis } from "@/lib/calendrier/dates";
 import { obtenirCalendrier } from "@/lib/calendrier/synchronisation";
-import { lireSourcesCalendrier } from "@/lib/config";
+import { ecritureOrganisationActivee, lireSourcesCalendrier } from "@/lib/config";
 import { obtenirDb } from "@/lib/db";
 import {
   listerDepartements,
   listerEquipes,
   lireZoneParDefaut,
 } from "@/lib/organisation/service";
+import { detecterConflits } from "@/lib/planning/assignations";
 import {
   calculerPeriode,
   construireGrille,
@@ -20,6 +21,8 @@ import {
   construireLien,
   lireParametresPlanning,
 } from "@/lib/planning/parametres";
+import { chargerEntrees, listerCategories } from "@/lib/planning/service";
+import { arbitrerAction, creerAssignationAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +36,10 @@ function maintenant(): number {
   return Date.now();
 }
 
+function premier(valeur: string | string[] | undefined): string | undefined {
+  return Array.isArray(valeur) ? valeur[0] : valeur;
+}
+
 function formaterDate(iso: string): string {
   return new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "long",
@@ -40,16 +47,48 @@ function formaterDate(iso: string): string {
   }).format(new Date(`${iso}T00:00:00Z`));
 }
 
-export default async function PagePlanning({ searchParams }: Props) {
-  const parametres = lireParametresPlanning(
-    await searchParams,
-    aujourdhuiParis(),
+function ChampsCommuns(props: {
+  categories: { id: string; nom: string }[];
+  date: string;
+  retour: string;
+}) {
+  const { categories, date, retour } = props;
+  return (
+    <>
+      <input type="hidden" name="retour" value={retour} />
+      <label>
+        Catégorie{" "}
+        <select name="categorieId" required defaultValue="">
+          <option value="" disabled>
+            Choisir
+          </option>
+          {categories.map((categorie) => (
+            <option key={categorie.id} value={categorie.id}>
+              {categorie.nom}
+            </option>
+          ))}
+        </select>
+      </label>{" "}
+      <label>
+        Du <input type="date" name="dateDebut" required defaultValue={date} />
+      </label>{" "}
+      <label>
+        Au <input type="date" name="dateFin" required defaultValue={date} />
+      </label>{" "}
+    </>
   );
+}
+
+export default async function PagePlanning({ searchParams }: Props) {
+  const brut = await searchParams;
+  const message = premier(brut.message);
+  const erreur = premier(brut.erreur);
+  const parametres = lireParametresPlanning(brut, aujourdhuiParis());
   const periode = calculerPeriode(parametres.vue, parametres.dateReference);
   const db = obtenirDb();
   const zoneParDefaut = await lireZoneParDefaut(db);
-  const [departements, equipes, collaborateurs, calendrier] = await Promise.all(
-    [
+  const [departements, equipes, collaborateurs, calendrier, categories] =
+    await Promise.all([
       listerDepartements(db),
       listerEquipes(db),
       chargerCollaborateursPlanning(db, parametres, zoneParDefaut),
@@ -60,12 +99,32 @@ export default async function PagePlanning({ searchParams }: Props) {
         lecteur: creerLecteur(db),
         maintenant,
       }),
-    ],
+      listerCategories(db, true),
+    ]);
+  const entrees = await chargerEntrees(
+    db,
+    periode.debut,
+    periode.fin,
+    collaborateurs.map((collaborateur) => collaborateur.id),
   );
-  const grille = construireGrille(periode, collaborateurs, calendrier.donnees);
+  const grille = construireGrille(
+    periode,
+    collaborateurs,
+    calendrier.donnees,
+    entrees,
+  );
+  const conflits = detecterConflits(entrees, periode.debut, periode.fin);
+  const categoriesActives = categories.filter((categorie) => !categorie.archivee);
+  const legende = categories.filter(
+    (categorie) =>
+      !categorie.archivee ||
+      entrees.some((entree) => entree.categorieId === categorie.id),
+  );
   const zonesAffichees = [
     ...new Set(collaborateurs.map((c) => c.zone).filter((zone) => zone)),
   ].sort();
+  const ecriture = ecritureOrganisationActivee();
+  const retour = construireLien(parametres);
 
   return (
     <main
@@ -79,8 +138,15 @@ export default async function PagePlanning({ searchParams }: Props) {
       <h1>Planning d’équipe</h1>
       <p>
         <Link href="/">Accueil</Link> ·{" "}
-        <Link href="/organisation">Organisation</Link>
+        <Link href="/organisation">Organisation</Link> ·{" "}
+        <Link href="/categories">Catégories</Link>
       </p>
+      {message ? <p role="status">{message}</p> : null}
+      {erreur ? (
+        <p role="alert" style={{ color: "#B71C1C" }}>
+          {erreur}
+        </p>
+      ) : null}
 
       <form method="get" action="/planning">
         <label>
@@ -172,10 +238,114 @@ export default async function PagePlanning({ searchParams }: Props) {
       </p>
 
       {grille.lignes.length > 0 ? (
-        <GrillePlanning grille={grille} />
+        <GrillePlanning grille={grille} legende={legende} />
       ) : (
         <p>Aucun collaborateur à afficher.</p>
       )}
+
+      {conflits.length > 0 ? (
+        <section data-testid="conflits">
+          <h2>Conflits à arbitrer</h2>
+          <p>
+            Plusieurs catégories couvrent le même jour : le manager choisit celle
+            à retenir.
+          </p>
+          <ul>
+            {conflits.map((conflit) => (
+              <li
+                key={`${conflit.collaborateurId}-${conflit.dateDebut}-${conflit.entreeIds.join("-")}`}
+              >
+                {collaborateurs.find((c) => c.id === conflit.collaborateurId)?.nom}{" "}
+                – du {formaterDate(conflit.dateDebut)} au{" "}
+                {formaterDate(conflit.dateFin)} :
+                {conflit.entreeIds.map((entreeId) => (
+                  <form
+                    key={entreeId}
+                    action={arbitrerAction}
+                    style={{ display: "inline", marginLeft: "0.5rem" }}
+                  >
+                    <input type="hidden" name="entreeId" value={entreeId} />
+                    <input type="hidden" name="retour" value={retour} />
+                    <button type="submit" disabled={!ecriture}>
+                      Retenir{" "}
+                      {entrees.find((entree) => entree.id === entreeId)?.categorieNom}
+                    </button>
+                  </form>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <details style={{ marginTop: "1rem" }}>
+        <summary>Assigner une catégorie</summary>
+        {ecriture ? null : (
+          <p role="note">
+            L’écriture est désactivée : l’authentification n’est pas encore
+            disponible (variable ORGANISATION_ECRITURE_ACTIVEE).
+          </p>
+        )}
+        <form action={creerAssignationAction}>
+          <input type="hidden" name="cibleType" value="COLLABORATEUR" />
+          <ChampsCommuns
+            categories={categoriesActives}
+            date={parametres.dateReference}
+            retour={retour}
+          />
+          <label>
+            Collaborateur{" "}
+            <select name="cibleId" required defaultValue="">
+              <option value="" disabled>
+                Choisir
+              </option>
+              {collaborateurs.map((collaborateur) => (
+                <option key={collaborateur.id} value={collaborateur.id}>
+                  {collaborateur.nom}
+                </option>
+              ))}
+            </select>
+          </label>{" "}
+          <button type="submit" disabled={!ecriture}>
+            Assigner au collaborateur
+          </button>
+        </form>
+        <form action={creerAssignationAction}>
+          <input type="hidden" name="cibleType" value="DEPARTEMENT" />
+          <ChampsCommuns
+            categories={categoriesActives}
+            date={parametres.dateReference}
+            retour={retour}
+          />
+          <label>
+            Service (département){" "}
+            <select name="cibleId" required defaultValue="">
+              <option value="" disabled>
+                Choisir
+              </option>
+              {departements.map((departement) => (
+                <option key={departement.id} value={departement.id}>
+                  {departement.nom}
+                </option>
+              ))}
+            </select>
+          </label>{" "}
+          <button type="submit" disabled={!ecriture}>
+            Assigner au service
+          </button>
+        </form>
+        <form action={creerAssignationAction}>
+          <input type="hidden" name="cibleType" value="ENTREPRISE" />
+          <ChampsCommuns
+            categories={categoriesActives}
+            date={parametres.dateReference}
+            retour={retour}
+          />
+          <button type="submit" disabled={!ecriture}>
+            Assigner à toute l’entreprise
+          </button>
+        </form>
+      </details>
 
       <footer style={{ fontSize: "0.75rem", marginTop: "2rem" }}>
         Données calendaires : jours fériés « API Jours fériés »
