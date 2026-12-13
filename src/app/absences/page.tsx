@@ -126,7 +126,8 @@ export default async function PageAbsences({ searchParams }: Props) {
       <h1>Congés et absences</h1>
       <p>
         <Link href="/">Accueil</Link> · <Link href="/planning">Planning</Link>{" "}
-        · <Link href="/soldes">Soldes</Link>
+        · <Link href="/soldes">Soldes</Link> ·{" "}
+        <Link href="/tableau-de-bord">Tableau de bord</Link>
       </p>
       {message ? <p role="status">{message}</p> : null}
       {erreur ? (
