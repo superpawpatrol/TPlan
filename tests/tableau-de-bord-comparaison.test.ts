@@ -206,6 +206,13 @@ describe("valeurs non calculables", () => {
     incomplete: true,
     indicateurs: indicateursVides(),
   };
+  // La référence est toujours l'année la plus ancienne : pour obtenir une
+  // référence sans jour ouvré, l'année vide doit précéder l'autre.
+  const videAvant: AnneeIndicateurs = {
+    annee: 2024,
+    incomplete: false,
+    indicateurs: indicateursVides(),
+  };
 
   it("une année sans jour ouvré a des taux nuls et des écarts non calculables", () => {
     const comparaison = comparer([A2025, futur]);
@@ -217,7 +224,8 @@ describe("valeurs non calculables", () => {
   });
 
   it("une référence non calculable rend tous les écarts du taux non calculables", () => {
-    const comparaison = comparer([futur, A2025]);
+    const comparaison = comparer([videAvant, A2025]);
+    expect(comparaison.reference).toBe(2024);
     const presence = trouver(comparaison, "taux-presence");
     expect(presence.ecarts).toEqual([
       { annee: 2025, ecart: null, ecartPourcentage: null },
@@ -225,10 +233,18 @@ describe("valeurs non calculables", () => {
   });
 
   it("un pourcentage d'écart n'est pas calculable quand la référence vaut 0", () => {
-    const comparaison = comparer([futur, A2025]);
+    const comparaison = comparer([videAvant, A2025]);
     const ouvres = trouver(comparaison, "jours-ouvres");
     expect(ouvres.ecarts).toEqual([
       { annee: 2025, ecart: 250, ecartPourcentage: null },
+    ]);
+  });
+
+  it("une année vide après la référence donne un écart négatif de −100 %", () => {
+    const comparaison = comparer([A2025, futur]);
+    const ouvres = trouver(comparaison, "jours-ouvres");
+    expect(ouvres.ecarts).toEqual([
+      { annee: 2027, ecart: -250, ecartPourcentage: -100 },
     ]);
   });
 });
