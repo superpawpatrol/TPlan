@@ -92,3 +92,11 @@ export function lireSourcesCalendrier(
     ),
   };
 }
+
+// Écriture de l'organisation désactivée par défaut tant que
+// l'authentification n'est pas livrée (QO-026).
+export function ecritureOrganisationActivee(
+  env: Environnement = process.env,
+): boolean {
+  return env.ORGANISATION_ECRITURE_ACTIVEE?.trim().toLowerCase() === "true";
+}
