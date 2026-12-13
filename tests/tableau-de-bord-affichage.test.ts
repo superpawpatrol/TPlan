@@ -52,11 +52,11 @@ describe("mise en forme du tableau de bord", () => {
     expect(formatEcartPourcentage(11.11)).toBe("+11,1 %");
   });
 
-  it("tronque les libellés trop longs", () => {
+  it("tronque les libellés trop longs en gardant la longueur maximale", () => {
     expect(tronquer("Télétravail")).toBe("Télétravail");
-    expect(tronquer("Congé spécial pour événement familial", 10)).toBe(
-      "Congé spéc…",
-    );
+    const tronque = tronquer("Congé spécial pour événement familial", 10);
+    expect(tronque).toBe("Congé spé…");
+    expect(tronque).toHaveLength(10);
   });
 
   it("attribue une couleur distincte à cinq années", () => {

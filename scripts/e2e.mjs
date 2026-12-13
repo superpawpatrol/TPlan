@@ -92,6 +92,10 @@ function apiSoldes(methode, chemin, corps) {
   return appeler(`soldes/${chemin}`, methode, corps);
 }
 
+function apiTableauDeBord(methode, requete) {
+  return appeler(`tableau-de-bord?${requete}`, methode);
+}
+
 async function page(chemin) {
   const reponse = await fetch(`${urlApplication}${chemin}`);
   return { statut: reponse.status, html: await reponse.text() };
@@ -987,6 +991,280 @@ try {
     "Un filtre invalide de la page des soldes revient aux valeurs par défaut",
   );
 
+  // Tableau de bord (Lot 6). Les indicateurs de 2026 dépendent de la date du
+  // jour : les valeurs attendues sont recalculées ici, indépendamment du code
+  // de l'application, avec le jeu figé des jours fériés 2026 (QO-030).
+  const feries2026 = new Set(
+    Object.keys(
+      JSON.parse(
+        await readFile(
+          `${DOSSIER_FIXTURES}/jours-feries-metropole-2026.json`,
+          "utf8",
+        ),
+      ),
+    ),
+  );
+  const finAnnee2026 = aujourdhui < "2026-12-31" ? aujourdhui : "2026-12-31";
+  const dateIso = (instant) => new Date(instant).toISOString().slice(0, 10);
+  const joursOuvres2026 = [];
+  for (
+    let instant = Date.parse("2026-01-01T00:00:00Z");
+    dateIso(instant) <= finAnnee2026;
+    instant += 86_400_000
+  ) {
+    const jourSemaine = new Date(instant).getUTCDay();
+    if (jourSemaine >= 1 && jourSemaine <= 5 && !feries2026.has(dateIso(instant))) {
+      joursOuvres2026.push(dateIso(instant));
+    }
+  }
+
+  // Jours d'absence ouvrés saisis plus haut : [date, poids, libellé]. Le type
+  // maladie est présenté « Absent » (QO-013).
+  const absencesJours = {
+    lea: [
+      ["2026-05-04", 1, "Formation continue"],
+      ["2026-05-05", 1, "Formation continue"],
+      ["2026-10-05", 1, "Congé"],
+      ["2026-10-06", 1, "Congé"],
+    ],
+    marc: [
+      ["2026-04-30", 1, "Congé payé ouvrables"],
+      ["2026-05-04", 1, "Congé payé ouvrables"],
+      ["2026-06-22", 1, "Congé"],
+      ["2026-06-23", 1, "Congé"],
+      ["2026-12-31", 1, "Congé"],
+    ],
+    nina: [
+      ["2026-04-30", 1, "Congé"],
+      ["2026-05-04", 1, "Congé"],
+      ["2026-06-08", 1, "Absent"],
+      ["2026-06-09", 1, "Absent"],
+      ["2026-06-10", 1, "Absent"],
+      ["2026-06-11", 1, "Congé"],
+      ["2026-06-12", 1, "Congé"],
+    ],
+  };
+  const debutsAbsences = {
+    lea: ["2026-05-04", "2026-10-05"],
+    marc: ["2026-04-30", "2026-06-22", "2026-06-22", "2026-12-31"],
+    nina: ["2026-04-30", "2026-06-08", "2026-06-11"],
+  };
+  // Entrées retenues par jour : l'entrée « Jour d'école » de Léa du 16 juin a
+  // été écartée par l'arbitrage ; celle de Marc, en conflit non arbitré, compte.
+  const evenements = [
+    { date: "2026-06-09", categorie: "Télétravail", membres: ["marc"] },
+    { date: "2026-06-15", categorie: "Jour d'école", membres: ["lea"] },
+    { date: "2026-06-16", categorie: "Déplacement", membres: ["lea", "marc"] },
+    { date: "2026-06-16", categorie: "Jour d'école", membres: ["marc", "nina"] },
+    { date: "2026-06-17", categorie: "Intervention", membres: ["lea", "marc", "nina"] },
+  ];
+  const CATEGORIES = ["Déplacement", "Intervention", "Jour d'école", "Télétravail"];
+
+  const attenduAbsences = (membres) => {
+    let jours = 0;
+    let nombre = 0;
+    const parLibelle = new Map();
+    for (const membre of membres) {
+      for (const [date, poids, libelle] of absencesJours[membre]) {
+        if (date <= finAnnee2026) {
+          jours += poids;
+          parLibelle.set(libelle, (parLibelle.get(libelle) ?? 0) + poids);
+        }
+      }
+      nombre += debutsAbsences[membre].filter((date) => date <= finAnnee2026).length;
+    }
+    return { jours, nombre, parLibelle };
+  };
+  const attenduCategorie = (categorie, membres) =>
+    evenements
+      .filter(
+        (evenement) =>
+          evenement.categorie === categorie && evenement.date <= finAnnee2026,
+      )
+      .reduce(
+        (total, evenement) =>
+          total +
+          evenement.membres.filter((membre) => membres.includes(membre)).length,
+        0,
+      );
+  const rapport = (numerateur, denominateur) =>
+    denominateur === 0 ? null : numerateur / denominateur;
+  const presque = (a, b) =>
+    a === b ||
+    (typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-9);
+  const lignesDe = (reponse) => reponse.corps.comparaison.lignes;
+  const premiereValeur = (reponse, cle) =>
+    lignesDe(reponse).find((ligne) => ligne.cle === cle)?.valeurs[0]?.valeur;
+  const conforme = (reponse, membres) => {
+    if (reponse.statut !== 200) {
+      return false;
+    }
+    const absences = attenduAbsences(membres);
+    const ouvres = membres.length * joursOuvres2026.length;
+    const sansAbsence = ouvres - absences.jours;
+    const joursTeletravail = attenduCategorie("Télétravail", membres);
+    return (
+      presque(premiereValeur(reponse, "jours-ouvres"), ouvres) &&
+      presque(premiereValeur(reponse, "jours-absence"), absences.jours) &&
+      presque(premiereValeur(reponse, "nombre-absences"), absences.nombre) &&
+      presque(premiereValeur(reponse, "taux-presence"), rapport(sansAbsence, ouvres)) &&
+      presque(
+        premiereValeur(reponse, "taux-teletravail"),
+        rapport(joursTeletravail, sansAbsence),
+      ) &&
+      CATEGORIES.every((nom) =>
+        presque(
+          lignesDe(reponse).find(
+            (ligne) => ligne.groupe === "categorie" && ligne.libelle === nom,
+          )?.valeurs[0]?.valeur ?? 0,
+          attenduCategorie(nom, membres),
+        ),
+      ) &&
+      [...absences.parLibelle].every(([libelle, jours]) =>
+        presque(premiereValeur(reponse, `absence-${libelle}`), jours),
+      )
+    );
+  };
+
+  const tdbLivraison = await apiTableauDeBord(
+    "GET",
+    `vue=equipe&id=${livraison.corps.id}&annees=2026,2027`,
+  );
+  const tdbCompta = await apiTableauDeBord(
+    "GET",
+    `vue=equipe&id=${compta.corps.id}&annees=2026`,
+  );
+  const tdbNina = await apiTableauDeBord(
+    "GET",
+    `vue=collaborateur&id=${nina.corps.id}&annees=2026`,
+  );
+  const tdbMarc = await apiTableauDeBord(
+    "GET",
+    `vue=collaborateur&id=${marc.corps.id}&annees=2026`,
+  );
+
+  verifier(
+    conforme(tdbLivraison, ["lea", "marc"]) &&
+      tdbLivraison.corps.cible.nombreCollaborateurs === 2 &&
+      tdbLivraison.corps.comparaison.reference === 2026 &&
+      JSON.stringify(tdbLivraison.corps.comparaison.annees) === "[2026,2027]",
+    "EXG-027 : le tableau de bord de l'équipe Livraison agrège ses deux membres (jours ouvrés, absences, taux, jours par catégorie) pour 2026",
+  );
+  verifier(
+    conforme(tdbMarc, ["marc"]) &&
+      conforme(tdbNina, ["nina"]) &&
+      conforme(tdbCompta, ["nina"]) &&
+      tdbNina.corps.cible.nombreCollaborateurs === 1 &&
+      tdbCompta.corps.cible.nombreCollaborateurs === 1,
+    "EXG-026 : le tableau de bord d'un collaborateur donne ses quatre métriques ; une équipe d'un seul membre donne les mêmes valeurs",
+  );
+  verifier(
+    !lignesDe(tdbNina).some((ligne) => ligne.libelle === "Arrêt maladie") &&
+      !JSON.stringify(tdbNina.corps).toLowerCase().includes("maladie"),
+    "QO-013 : le tableau de bord présente le type maladie comme « Absent »",
+  );
+
+  const ligneOuvres = lignesDe(tdbLivraison).find(
+    (ligne) => ligne.cle === "jours-ouvres",
+  );
+  const [valeur2026, valeur2027] = ligneOuvres.valeurs.map(
+    (valeur) => valeur.valeur,
+  );
+  const ecartOuvres = ligneOuvres.ecarts[0];
+  verifier(
+    ligneOuvres.ecarts.length === 1 &&
+      ecartOuvres.annee === 2027 &&
+      ecartOuvres.ecart === (Math.round((valeur2027 - valeur2026) * 100) / 100 || 0) &&
+      (valeur2026 === 0
+        ? ecartOuvres.ecartPourcentage === null
+        : ecartOuvres.ecartPourcentage ===
+          (Math.round(((valeur2027 - valeur2026) / valeur2026) * 100 * 100) / 100 || 0)),
+    "EXG-028 : l'écart de 2027 par rapport à 2026 est donné en valeur et en pourcentage",
+  );
+  const incompletes = tdbLivraison.corps.comparaison.incompletes;
+  verifier(
+    incompletes.includes(2026) === aujourdhui < "2026-12-31" &&
+      incompletes.includes(2027) === aujourdhui < "2027-12-31",
+    "QO-030 : une année en cours ou future est signalée incomplète",
+  );
+  if (aujourdhui < "2027-01-01") {
+    const presence = lignesDe(tdbLivraison).find(
+      (ligne) => ligne.cle === "taux-presence",
+    );
+    verifier(
+      valeur2027 === 0 &&
+        presence.valeurs[1].valeur === null &&
+        presence.ecarts[0].ecart === null,
+      "QO-030 : une année future n'a aucun jour ouvré, ses taux ne sont pas calculables",
+    );
+  }
+
+  const inconnu = "99999999-9999-4999-8999-999999999999";
+  verifier(
+    (await apiTableauDeBord("GET", `vue=equipe&id=${inconnu}&annees=2026`)).statut === 404 &&
+      (await apiTableauDeBord("GET", `vue=collaborateur&id=${inconnu}&annees=2026`))
+        .statut === 404,
+    "Un collaborateur ou une équipe inconnu est refusé (404)",
+  );
+  const base = `vue=equipe&id=${livraison.corps.id}`;
+  verifier(
+    (await apiTableauDeBord("GET", "")).statut === 400 &&
+      (await apiTableauDeBord("GET", `vue=x&id=${livraison.corps.id}&annees=2026`))
+        .statut === 400 &&
+      (await apiTableauDeBord("GET", `${base}&annees=abc`)).statut === 400 &&
+      (await apiTableauDeBord("GET", `${base}&annees=2026,2026`)).statut === 400 &&
+      (await apiTableauDeBord("GET", `${base}&annees=2021,2022,2023,2024,2025,2026`))
+        .statut === 400,
+    "Des filtres invalides (vue, année, doublon, plus de cinq années) sont refusés (400)",
+  );
+  verifier(
+    (await apiTableauDeBord("POST", `${base}&annees=2026`)).statut === 405,
+    "Le tableau de bord est en lecture seule : toute écriture est refusée (405)",
+  );
+
+  const pageTableau = await page(
+    `/tableau-de-bord?vue=equipe&id=${livraison.corps.id}&annees=2026,2027`,
+  );
+  verifier(
+    pageTableau.statut === 200 &&
+      pageTableau.html.includes('data-testid="tableau-de-bord"') &&
+      pageTableau.html.includes('data-testid="comparaison"') &&
+      pageTableau.html.includes('data-testid="effectif"') &&
+      pageTableau.html.includes('data-metrique="taux-presence"') &&
+      pageTableau.html.includes('data-metrique="taux-teletravail"') &&
+      pageTableau.html.includes('data-ecart="2027"') &&
+      pageTableau.html.includes('data-graphique="taux"') &&
+      pageTableau.html.includes('data-graphique="jours"') &&
+      pageTableau.html.includes('data-testid="annees-incompletes"') ===
+        aujourdhui < "2027-12-31",
+    "EXG-028 : la page affiche le tableau des indicateurs, les écarts, les deux graphiques et l'avertissement d'année incomplète",
+  );
+  const pageTableauNina = await page(
+    `/tableau-de-bord?vue=collaborateur&id=${nina.corps.id}&annees=2026`,
+  );
+  verifier(
+    pageTableauNina.statut === 200 &&
+      pageTableauNina.html.includes('data-testid="tableau-de-bord"') &&
+      !pageTableauNina.html.includes('data-testid="effectif"') &&
+      !pageTableauNina.html.toLowerCase().includes("maladie") &&
+      pageTableauNina.html.includes('data-metrique="absence-Absent"') ===
+        attenduAbsences(["nina"]).parLibelle.has("Absent"),
+    "EXG-026 : la page d'un collaborateur n'affiche jamais le type maladie",
+  );
+  const pageTableauVide = await page("/tableau-de-bord");
+  const pageTableauInvalide = await page(
+    "/tableau-de-bord?vue=equipe&id=x&annees=2026",
+  );
+  verifier(
+    pageTableauVide.statut === 200 &&
+      pageTableauVide.html.includes("Une équipe") &&
+      !pageTableauVide.html.includes('data-testid="tableau-de-bord"') &&
+      pageTableauInvalide.statut === 200 &&
+      pageTableauInvalide.html.includes('role="alert"') &&
+      !pageTableauInvalide.html.includes('data-testid="tableau-de-bord"'),
+    "La page propose les formulaires sans filtre et signale un filtre invalide sans planter",
+  );
+
   // Mode dégradé : sources injoignables pour une année jamais chargée (EXG-008)
   await arreter(sources);
   const degrade = await page("/planning?vue=mois&date=2030-03-15");
@@ -1003,6 +1281,21 @@ try {
   verifier(
     sansFeries.statut === 503 && enregistrees2030.corps.length === 0,
     "Sans jours fériés disponibles, la saisie d'une absence est refusée (503) et rien n'est enregistré",
+  );
+  const tableauSansFeries = await apiTableauDeBord(
+    "GET",
+    `vue=collaborateur&id=${marc.corps.id}&annees=2024`,
+  );
+  const pageSansFeries = await page(
+    `/tableau-de-bord?vue=collaborateur&id=${marc.corps.id}&annees=2024`,
+  );
+  verifier(
+    tableauSansFeries.statut === 503 &&
+      pageSansFeries.statut === 200 &&
+      pageSansFeries.html.includes('role="alert"') &&
+      pageSansFeries.html.includes("indisponibles") &&
+      !pageSansFeries.html.includes('data-testid="tableau-de-bord"'),
+    "Sans jours fériés disponibles pour une année passée, le tableau de bord répond 503 et la page affiche un message au lieu de chiffres faux",
   );
 } finally {
   await arreter(sources);
