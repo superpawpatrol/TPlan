@@ -39,7 +39,7 @@ function depuisService<T>(
 const METHODE_NON_AUTORISEE = erreur(405, ["Méthode non autorisée."]);
 
 // Point d'entrée de l'API des catégories, assignations et arbitrages. Les
-// contrôles (ressource, écriture activée, identifiant, validation) prècèdent
+// contrôles (ressource, écriture activée, identifiant, validation) précèdent
 // tout accès à la base. L'écriture est protégée comme l'organisation (QO-027).
 export async function traiterApiPlanning(
   requete: RequetePlanning,

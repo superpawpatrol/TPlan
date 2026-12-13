@@ -4,7 +4,7 @@ import { traiterApiPlanning } from "@/lib/planning/api";
 
 const UUID = "11111111-1111-4111-8111-111111111111";
 
-// Les contrôles vérifiés ici prècèdent tout accès à la base : elle n'est jamais
+// Les contrôles vérifiés ici précèdent tout accès à la base : elle n'est jamais
 // appelée (EXG-020, EXG-022 à EXG-025).
 function deps(ecritureActivee = true): DependancesApi {
   return { db: {} as DependancesApi["db"], ecritureActivee };
